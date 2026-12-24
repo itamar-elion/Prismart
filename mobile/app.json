@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.prismart.app",
-      "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#FFF8EA" }
+      "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#FEF9E8" }
     },
     "web": { "output": "single", "bundler": "metro" },
     "plugins": [["expo-localization", { "supportsRTL": true, "forcesRTL": true }], "expo-font", "expo-web-browser"]
