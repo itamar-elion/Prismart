@@ -1,4 +1,4 @@
-import { cleanName, isOtherThing, kindWords } from './kinds.ts';
+import { cleanName, isEveryday, isOtherThing, kindWords } from './kinds.ts';
 import { readName } from './names.ts';
 import { comparable, showSize, sizeOf } from './size.ts';
 import type { Size } from './size.ts';
@@ -8,13 +8,15 @@ import { plain, termsOf, usualWords } from './words.ts';
 /** Bought loose and by many names, so the chains' own codes are the product itself and not a private label. */
 const LOOSE = new Set(['produce', 'meat', 'bread']);
 const MOST_BARCODES = 40;
+/** Parts of names that are written as one thing in two words. */
+const FORM_WORDS = ['תפוח', 'תפוחי', 'אדמה'];
 
 type Judged = { found: Found; words: string[]; size: Size | null; score: number; exact: boolean };
 
 export type Options = {
   /** Up to four, the likeliest first. */
   options: Option[];
-  /** Everything that is the same as the first option from any maker. Null when there is nothing to add to it. */
+  /** One of the kinds on offer, from any maker. Null when no kind has two makers. */
   anyBrand: Option | null;
 };
 
@@ -27,7 +29,7 @@ function judge(found: Found, wanted: string[], size: Size | null, loose: boolean
   const name = ` ${words.join(' ')} `;
   const has = terms.map((ways) => ways.some((way) => name.includes(` ${way} `)));
   const explained = new Set(terms.flat().flatMap((way) => way.split(' ')));
-  const extra = words.filter((word) => !explained.has(word) && !/%$/.test(word));
+  const extra = words.filter((word) => !explained.has(word) && !isEveryday(word));
   const starts = terms[0]!.some((way) => name.startsWith(` ${way} `));
   const own = sizeOf(found);
   let score = 1.2 * Math.min(3, extra.filter((word) => !isOtherThing(word)).length) + 4 * extra.filter(isOtherThing).length;
@@ -69,10 +71,14 @@ function single({ found, size }: Judged): Option {
   };
 }
 
-/** The product's name without makers and packing, for "any brand": "חלב 3%". */
-function kindName(name: string, words: string[]): string {
-  const said = cleanName(name).split(' ').filter((word) => words.some((w) => usualWords(word).includes(w) || w === plain(word)));
-  return said.join(' ');
+/** The product's name without makers, packing and size, for "any brand": "חלב 3%". */
+function kindName(product: Found, words: string[]): string {
+  const name = cleanName(product.name);
+  // Some words of a phrase that has one usual form ("תפוח אדמה") differ from the words of that form.
+  const all = new Set([...words, ...kindWords({ ...product, name }), ...FORM_WORDS]);
+  return name.split(' ')
+    .filter((word) => { const parts = plain(word).split(' '); return parts.every((part) => all.has(part)) || usualWords(word).join(' ').split(' ').every((w) => all.has(w)); })
+    .filter((word) => !/^[\d.]+$/.test(word)).join(' ') || name;
 }
 
 /**
@@ -93,11 +99,13 @@ export function optionsFor(name: string, category: string, found: Found[]): Opti
     else kinds.push([one]);
   }
   const offered = [
-    ...all.filter((one) => one.found.barcode !== null).map((one) => ({ one, score: one.score, option: () => single(one) })),
+    // What several makers sell is the ordinary kind: milk with 3% before milk with 1%.
+    ...all.filter((one) => one.found.barcode !== null)
+      .map((one) => ({ one, score: one.score - 0.4 * Math.log2(Math.max(1, alike(one, all).length)), option: () => single(one) })),
     ...kinds.map((kind) => {
       const chains = new Set(kind.flatMap(({ found: { codes } }) => Object.keys(codes ?? {}))).size;
       const main = kind.reduce((a, b) => (b.found.branches > a.found.branches ? b : a));
-      const label = kindName(main.found.name, main.words) || cleanName(main.found.name);
+      const label = kindName(main.found, main.words);
       return { one: main, score: main.score - 0.2 * chains, option: () => join([main, ...kind.filter((k) => k !== main)], label, label) };
     }),
   ].sort((a, b) => a.score - b.score);
@@ -105,7 +113,7 @@ export function optionsFor(name: string, category: string, found: Found[]): Opti
   const best = offered[0]?.score ?? 0;
   const seen = new Set<string>();
   const options: Option[] = [];
-  let reference: Judged | null = null;
+  const shown: Judged[] = [];
   for (const { one, score, option } of offered) {
     if (options.length === 4 || score > best + 5) break;
     const next = option();
@@ -114,18 +122,25 @@ export function optionsFor(name: string, category: string, found: Found[]): Opti
     if (seen.has(looks)) continue;
     seen.add(looks);
     options.push(next);
-    if (options.length === 1 && one.found.barcode !== null) reference = one;
+    if (one.found.barcode !== null && score <= best + 2) shown.push(one);
   }
-  return { options, anyBrand: reference && anyBrand(reference, all) };
+  // The first kind on offer that has more than one maker. Its label says exactly which kind that is.
+  for (const one of shown) {
+    const any = anyBrand(one, all);
+    if (any) return { options, anyBrand: any };
+  }
+  return { options, anyBrand: null };
 }
+
+const alike = (reference: Judged, all: Judged[]) => all.filter((one) =>
+  !one.found.weighted && sameWords(one.words, reference.words) && comparable(one.size, reference.size));
 
 /** The same kind of thing in a comparable size. Whatever is in doubt stays out: a missing price is better than a wrong one. */
 function anyBrand(reference: Judged, all: Judged[]): Option | null {
   if (!reference.exact || !reference.size || reference.found.weighted) return null;
-  const same = all.filter((one) =>
-    !one.found.weighted && sameWords(one.words, reference.words) && comparable(one.size, reference.size));
+  const same = alike(reference, all);
   if (same.length < 2) return null;
-  const name = kindName(reference.found.name, reference.words);
+  const name = kindName(reference.found, reference.words);
   const joined = join([reference, ...same.filter((one) => one !== reference)], '', name);
   joined.choice.label = `${name}, ${joined.size}, כל מותג`;
   return joined;

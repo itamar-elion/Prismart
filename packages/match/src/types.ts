@@ -2,7 +2,7 @@ import type { FixedLine, Line } from '@prismart/basket';
 
 /** What a name on the list means: one product, or any of several that are the same thing. */
 export type Choice = {
-  /** What to show for it: "חלב תנובה 3% 1 ליטר", or "כל מותג: חלב 3%, 1 ליטר". */
+  /** What to show for it: "חלב תנובה 3% 1 ליטר", or "חלב 3%, 1 ליטר, כל מותג". */
   label: string;
   anyBrand: boolean;
   /** Sold by weight. A quantity then means kilograms. */

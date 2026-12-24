@@ -71,7 +71,8 @@ function endings(word: string): string[] {
   if (!/^[א-ת]{4,}$/.test(word)) return [word];
   if (word.endsWith('ות')) return [word, `${word.slice(0, -2)}ה`, word.slice(0, -2)];
   if (word.endsWith('ימ')) return [word, word.slice(0, -2), `${word.slice(0, -1)}`];
-  if (word.endsWith('ה')) return [word, `${word.slice(0, -1)}ות`];
+  // "גלידה" is sold as "גלידת וניל".
+  if (word.endsWith('ה')) return [word, `${word.slice(0, -1)}ות`, `${word.slice(0, -1)}ת`];
   return [word, `${word}ימ`, `${word}ות`];
 }
 

@@ -74,15 +74,15 @@ begin
          from public.products p where p.barcode is null %1$s
          group by p.search, p.weighted order by rank limit %3$s)
       ), members as (
-        select f.rank, f.barcode as shared, p.*
+        select f.rank, f.barcode as shared, p.*, p.search like any (%4$L::text[]) as starts
         from found f join public.products p on p.barcode = f.barcode and p.weighted = f.weighted
         union all
-        select f.rank, null, p.*
+        select f.rank, null, p.*, p.search like any (%4$L::text[])
         from found f cross join unnest(f.keys) as k
         join public.products p on p.chain = split_part(k, ' ', 1) and p.code = substr(k, strpos(k, ' ') + 1)
         where f.barcode is null
       ), priced as (
-        select m.*, s.branches, s.low, s.high
+        select m.*, s.branches, s.low, s.high, count(*) over (partition by m.rank, m.shared, m.weighted, m.name) as said
         from members m cross join lateral (
           select count(*) as branches, min(r.price) as low, max(r.price) as high
           from public.branches b join public.prices r on r.branch_id = b.id and r.code = m.code
@@ -94,12 +94,12 @@ begin
           (select jsonb_object_agg(c.chain, c.codes) from (
             select y.chain, jsonb_agg(y.code order by y.code) as codes from priced y
             where y.shared is null and y.rank = x.rank group by y.chain) as c) end,
-        mode() within group (order by x.name),
+        (array_agg(x.name order by x.starts desc, x.said desc, length(x.name), x.name))[1],
         coalesce(mode() within group (order by x.manufacturer) filter (where x.manufacturer <> ''), ''),
         mode() within group (order by x.quantity), mode() within group (order by x.unit), x.weighted,
         count(distinct x.chain)::integer, sum(x.branches)::integer, min(x.low), max(x.high)
       from priced x group by x.shared, x.rank, x.weighted order by x.shared is null, x.rank
-    $q$, v_where, v_rank, v_limit);
+    $q$, v_where, v_rank, v_limit, v_first);
     exit when found;
     v_where := format(' and p.search operator(extensions.%%>) %L', btrim(v_all));
     v_rank := format('max(extensions.word_similarity(%L, p.search)) desc, count(distinct p.chain) desc, min(p.search)', btrim(v_all));
