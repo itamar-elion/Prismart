@@ -7,6 +7,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { category, exampleShop, sameName } from '../list/categories.ts';
 import { boughtItems, groups, placeOf, shops as namedShops, unanswered } from '../list/groups.ts';
+import type { Group } from '../list/groups.ts';
 import { addItem, buy, editItem, removeItems, restoreItems, setMatch, setPlace, unbuy, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
 import type { ListStore } from '../list/store.ts';
@@ -14,6 +15,10 @@ import { toMatch } from '../match/products.ts';
 import type { Products } from '../match/products.ts';
 import { useQuestion } from '../match/useProducts.ts';
 import type { HistoryStore } from '../runout/store.ts';
+import { setTrip } from '../settings/settings.ts';
+import type { SettingsStore } from '../settings/useSettings.ts';
+import { currentTrip } from '../shop/trip.ts';
+import { useTrip } from '../shop/useTrip.ts';
 import { Button, Icon, Txt } from './basics.tsx';
 import { Composer } from './Composer.tsx';
 import { ItemRow } from './ItemRow.tsx';
@@ -22,7 +27,7 @@ import { ProductLine, ProductQuestion } from './ProductPicker.tsx';
 import { RunningOut } from './RunningOut.tsx';
 import { SettingsButton } from './Settings.tsx';
 import { Spectrum } from './Spectrum.tsx';
-import { color, font, placeColor } from './theme.ts';
+import { color, font, placeColor, SECOND } from './theme.ts';
 
 const BAR_MS = 6000;
 
@@ -31,18 +36,22 @@ type Props = {
   /** null: no prices to choose from. */
   products?: Products | null;
   history: HistoryStore | null;
+  settings?: SettingsStore | null;
   notice?: string;
   onMenu?: () => void;
   onSettings?: () => void;
+  /** Opens the answer to where to shop. */
+  onWhere?: () => void;
 };
 
-export function ListScreen({ list, products = null, history, notice, onMenu, onSettings }: Props) {
+export function ListScreen({ list, products = null, history, settings = null, notice, onMenu, onSettings, onWhere }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
   const [writing, setWriting] = useState(false);
   const insets = useSafeAreaInsets();
   const shown = view(state);
+  const trip = currentTrip(useTrip(settings), shown);
   const which = useQuestion(products, toMatch(shown));
 
   useEffect(() => {
@@ -53,10 +62,11 @@ export function ListScreen({ list, products = null, history, notice, onMenu, onS
 
   if (!ready) return <View style={styles.screen} />;
 
-  const byPlace = groups(shown);
+  const byPlace = groups(shown, trip);
   const bought = boughtItems(shown);
   const shops = namedShops(shown.places);
   const question = unanswered(shown);
+  const tintOf = ({ place, second }: Group) => (second ? SECOND : placeColor(place, shops));
   const waiting = status === 'waiting' && state.queue.length > 0;
 
   const remove = (items: Item[]) => {
@@ -147,7 +157,7 @@ export function ListScreen({ list, products = null, history, notice, onMenu, onS
             />
           </View>
           <Spectrum
-            parts={byPlace.map(({ place, items }) => ({ color: placeColor(place, shops), count: items.length }))}
+            parts={byPlace.map((group) => ({ color: tintOf(group), count: group.items.length }))}
           />
 
           <View style={styles.body}>
@@ -177,9 +187,21 @@ export function ListScreen({ list, products = null, history, notice, onMenu, onS
                 {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, וכל מוצר מגיע למקום שבו קונים אותו.'}
               </Txt>
             )}
-            {byPlace.map(({ place, items }) => (
-              <Section key={place ?? ''} title={place ?? 'סופר'} count={items.length} tint={placeColor(place, shops)}>
-                {items.map((item) => row(item, placeColor(place, shops)))}
+            {onWhere && products && byPlace.some(({ place }) => place === null) && (
+              <Button label="איפה לקנות" onPress={onWhere} />
+            )}
+            {byPlace.map((group) => (
+              <Section
+                key={`${group.place ?? ''}|${group.second ?? ''}`} title={group.branch ?? group.place ?? 'סופר'} count={group.items.length}
+                tint={tintOf(group)}
+                action={group.second && settings && (
+                  <Button
+                    label="ביטול הפיצול" tone="plain" style={styles.clear}
+                    onPress={() => settings.change((now) => setTrip(now, null, Date.now()))}
+                  />
+                )}
+              >
+                {group.items.map((item) => row(item, tintOf(group)))}
               </Section>
             ))}
             {bought.length > 0 && (
@@ -210,12 +232,15 @@ export function ListScreen({ list, products = null, history, notice, onMenu, onS
   );
 }
 
-function Section({ title, count, tint, children }: { title: string; count: number; tint: string; children: ReactNode }) {
+type SectionProps = { title: string; count: number; tint: string; action?: ReactNode; children: ReactNode };
+
+function Section({ title, count, tint, action, children }: SectionProps) {
   return (
     <View>
       <View style={styles.heading}>
-        <Txt accessibilityRole="header" style={styles.headingText}>{title}</Txt>
+        <Txt accessibilityRole="header" style={[styles.headingText, styles.shrink]}>{title}</Txt>
         <Txt style={styles.count}>{count}</Txt>
+        {action}
       </View>
       <View style={[styles.card, { borderStartColor: tint }]}>{children}</View>
     </View>
@@ -239,6 +264,7 @@ const styles = StyleSheet.create({
   empty: { color: color.muted, paddingTop: 4 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
   headingText: { fontFamily: font.title, fontSize: 21, lineHeight: 28 },
+  shrink: { flexShrink: 1 },
   count: { fontFamily: font.label, color: color.muted },
   card: { backgroundColor: color.card, borderStartWidth: 7, borderRadius: 14, paddingVertical: 4 },
   clear: { minHeight: 40, marginStart: 'auto', paddingHorizontal: 8 },
