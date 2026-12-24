@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
-import { addItem, buy, editItem, EMPTY, removeItems, restoreItems, setPlace, view } from '../src/list/list.ts';
+import { addItem, buy, editItem, EMPTY, removeItems, restoreItems, setMatch, setPlace, view } from '../src/list/list.ts';
 import type { Snapshot } from '../src/list/list.ts';
 import { openDatabase } from './database.ts';
 
-const TABLES = ['households', 'household_members', 'category_places', 'items', 'purchases'];
+const TABLES = ['households', 'household_members', 'category_places', 'items', 'purchases', 'matches'];
 
 let on: Awaited<ReturnType<typeof openDatabase>>;
 before(async () => { on = await openDatabase(); });
@@ -16,13 +16,16 @@ async function household() {
   return { owner, home };
 }
 
-/** A household with one bought item and one rule, so that every table has a row. */
+const MILK = { label: 'חלב 3%', anyBrand: false, byWeight: false, barcodes: ['7290000000008'], chainCodes: {} };
+
+/** A household with one bought item, one rule and one chosen product, so that every table has a row. */
 async function filled() {
   const { owner, home } = await household();
   const id = crypto.randomUUID();
   let state = addItem(EMPTY, id, 1000, { name: 'חלב', quantity: 2, category: 'dairy' });
   state = setPlace(state, 'meat', 'הקצב', 1000);
   state = buy(state, view(state).items[0]!, 2000);
+  state = setMatch(state, 'חלב', MILK, 1000);
   await on.call(owner, 'sync_list', home, state.queue);
   return { owner, home, id };
 }
@@ -83,10 +86,10 @@ describe('who sees and changes a household', () => {
     assert.deepEqual(rows, []);
   });
 
-  test('live updates cover the items, the rules and the settings', async () => {
+  test('live updates cover the items, the rules, the chosen products and the settings', async () => {
     const { rows } = await on.db.query<{ tablename: string }>(
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`);
-    assert.deepEqual(rows.map((row) => row.tablename), ['category_places', 'household_settings', 'items']);
+    assert.deepEqual(rows.map((row) => row.tablename), ['category_places', 'household_settings', 'items', 'matches']);
   });
 });
 
@@ -139,6 +142,8 @@ describe('sync_list', () => {
     state = editItem(state, view(state).items[0]!, now + 2, { quantity: 3 });
     state = buy(state, view(state).items[1]!, now + 3);
     state = setPlace(state, 'produce', 'הירקן', now + 4);
+  state = setMatch(state, 'עגבניות', { ...MILK, anyBrand: true, byWeight: true, barcodes: [], chainCodes: { a: ['1', '2'] } }, now + 5);
+  state = setMatch(state, 'קמח', null, now + 6);
     const first = await on.call<Snapshot>(owner, 'sync_list', home, state.queue);
     assert.deepEqual(first, view(state));
     assert.deepEqual(await on.call(owner, 'sync_list', home, state.queue), first);
@@ -187,6 +192,42 @@ describe('sync_list', () => {
     ]);
     assert.deepEqual(await on.as(owner, 'select name, place, bought_by, bought_at from purchases'),
       [{ name: 'עוף', place: 'הקצב', bought_by: owner, bought_at: new Date(at - 5) }]);
+  });
+
+  test('the last choice of a product wins by its time, and only a sound one is kept', async () => {
+    const { owner, home } = await household();
+    const send = async (...changes: object[]) => (await on.call<Snapshot>(owner, 'sync_list', home,
+      changes.map((change) => ({ kind: 'match', name: 'חלב', at: 5000, ...change })))).matches;
+    assert.deepEqual(await send({ choice: MILK }), [{ name: 'חלב', choice: MILK, at: 5000 }]);
+    assert.deepEqual(await send({ choice: null, at: 4000 }), [{ name: 'חלב', choice: MILK, at: 5000 }]);
+
+    const own = { a: ['12'] };
+    for (const wrong of [
+      undefined, 7, [], {}, { ...MILK, label: ' ' }, { ...MILK, barcodes: [] }, { ...MILK, barcodes: ['x'] }, { ...MILK, barcodes: [7] },
+      { ...MILK, barcodes: ['1', '2'] }, { ...MILK, chainCodes: own }, { ...MILK, anyBrand: 'yes' }, { ...MILK, chainCodes: { a: '1' } },
+      { ...MILK, anyBrand: true, chainCodes: { a: [1] } }, { ...MILK, byWeight: undefined }, { ...MILK, label: 'x'.repeat(201) },
+    ]) assert.deepEqual(await send({ choice: wrong, at: 6000 }), [{ name: 'חלב', choice: MILK, at: 5000 }], JSON.stringify(wrong));
+    assert.equal((await send({ name: '', choice: MILK }, { name: 'x'.repeat(201), choice: MILK }, { at: 'x', choice: null })).length, 1);
+
+    assert.deepEqual(await send({ choice: { ...MILK, anyBrand: true, chainCodes: own, extra: 'x' }, at: 7000 }),
+      [{ name: 'חלב', choice: { ...MILK, anyBrand: true, chainCodes: own }, at: 7000 }]);
+    // A clock that runs ahead does not hold the choice until then.
+    const [ahead] = await send({ choice: null, at: Date.now() + 86_400_000 });
+    assert.ok(ahead!.choice === null && ahead!.at <= Date.now());
+  });
+
+  test('nobody chooses products for a household they are not in, or around the function', async () => {
+    const { owner, home } = await filled();
+    const other = await household();
+    const change = [{ kind: 'match', name: 'חלב', choice: null, at: Date.now() }];
+    await assert.rejects(on.call(other.owner, 'sync_list', home, change), /not_a_member/);
+    for (const user of [owner, other.owner]) {
+      await assert.rejects(on.as(user, 'update matches set choice = null'), /permission denied/);
+      await assert.rejects(on.as(user, 'delete from matches'), /permission denied/);
+      await assert.rejects(on.as(user, `insert into matches values ($1, 'x', null, 1)`, [home]), /permission denied/);
+      await assert.rejects(on.as(user, 'select private.sync_items($1, $2)', [home, '[]']), /permission denied/);
+    }
+    assert.deepEqual(await on.as(owner, 'select choice from matches'), [{ choice: MILK }]);
   });
 
   test('nonsense is skipped without holding up the rest', async () => {

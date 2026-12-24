@@ -1,3 +1,5 @@
+import { itemKey } from '@prismart/match';
+
 export const CATEGORIES = [
   { key: 'produce', name: 'פירות וירקות', ask: true, shop: 'הירקן' },
   { key: 'meat', name: 'בשר ודגים', ask: true, shop: 'הקצב' },
@@ -93,9 +95,9 @@ for (const [key, words] of Object.entries(WORDS) as [CategoryKey, string][]) {
   }
 }
 
-/** The same words, whatever the spelling marks. */
+/** The same shopping: one or many of it, whatever the spelling marks. */
 export function sameName(a: string, b: string): boolean {
-  return normalize(a).join(' ') === normalize(b).join(' ');
+  return itemKey(a) === itemKey(b);
 }
 
 /** Guesses the category from the name. `known` are items already on the list: a choice made there is repeated. */
