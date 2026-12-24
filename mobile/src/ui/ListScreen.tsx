@@ -8,18 +8,20 @@ import { boughtItems, groups, placeOf, shops as namedShops, unanswered } from '.
 import { addItem, buy, editItem, removeItems, restoreItems, setPlace, unbuy, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
 import type { ListStore } from '../list/store.ts';
+import type { HistoryStore } from '../runout/store.ts';
 import { Button, Icon, Txt } from './basics.tsx';
 import { Composer } from './Composer.tsx';
 import { ItemRow } from './ItemRow.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
+import { RunningOut } from './RunningOut.tsx';
 import { Spectrum } from './Spectrum.tsx';
 import { color, font, placeColor } from './theme.ts';
 
 const BAR_MS = 6000;
 
-type Props = { list: ListStore; notice?: string; onMenu?: () => void };
+type Props = { list: ListStore; history: HistoryStore | null; notice?: string; onMenu?: () => void };
 
-export function ListScreen({ list, notice, onMenu }: Props) {
+export function ListScreen({ list, history, notice, onMenu }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
@@ -135,6 +137,9 @@ export function ListScreen({ list, notice, onMenu }: Props) {
                   onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
                 />
               </View>
+            )}
+            {history && !writing && (
+              <RunningOut list={list} history={history} open={shown.items} most={question ? 1 : 3} onBar={setBar} />
             )}
             {byPlace.length === 0 && (
               <Txt style={styles.empty}>

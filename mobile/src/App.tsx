@@ -9,6 +9,7 @@ import { useUser } from './auth/session.ts';
 import { useHome } from './home.ts';
 import type { ListStore } from './list/store.ts';
 import { useList } from './list/useList.ts';
+import { useHistory } from './runout/useHistory.ts';
 import { supabase } from './supabase.ts';
 import type { Supabase } from './supabase.ts';
 import { Button, Rtl, Txt } from './ui/basics.tsx';
@@ -31,7 +32,8 @@ export function App() {
 
 function PhoneOnly() {
   const list = useList(null);
-  return list && <ListScreen list={list} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
+  const history = useHistory(list, null);
+  return list && <ListScreen list={list} history={history} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
 }
 
 function Account({ supabase }: { supabase: Supabase }) {
@@ -69,10 +71,11 @@ type SharedProps = {
 
 function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: SharedProps) {
   const list = useList({ supabase, user, home });
+  const history = useHistory(list, { supabase, user, home });
   const [menu, setMenu] = useState(false);
   return (
     <>
-      {list && <ListScreen list={list} onMenu={() => setMenu(true)} />}
+      {list && <ListScreen list={list} history={history} onMenu={() => setMenu(true)} />}
       {list && <DeniedWatch list={list} onDenied={onDenied} />}
       {menu && (
         <HouseholdSheet
