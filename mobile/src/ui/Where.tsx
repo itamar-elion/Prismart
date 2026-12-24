@@ -17,6 +17,7 @@ import type { Shop } from '../shop/prices.ts';
 import { about, age, exact, inShop, products as countOf, shopName } from '../shop/text.ts';
 import { useAnswer } from '../shop/useAnswer.ts';
 import type { Ask } from '../shop/useAnswer.ts';
+import type { TripShop } from '../trips/trips.ts';
 import { AwayPlaces } from './AwayPlaces.tsx';
 import { Button, Chip, Icon, Txt } from './basics.tsx';
 import { ProductLine } from './ProductPicker.tsx';
@@ -25,10 +26,14 @@ import { color, font, SECOND } from './theme.ts';
 /** How many old branches are named before the rest are only counted. */
 const MOST_NAMED = 4;
 
-type Props = { list: ListStore; settings: SettingsStore; products: Products; ask: Ask; onClose: () => void };
+type Props = {
+  list: ListStore; settings: SettingsStore; products: Products; ask: Ask; onClose: () => void;
+  /** Starts shopping there. */
+  onShop: ((shop: TripShop) => void) | null;
+};
 
 /** One answer first; everything it rests on is below it. */
-export function WhereScreen({ list, settings, products, ask, onClose }: Props) {
+export function WhereScreen({ list, settings, products, ask, onClose, onShop }: Props) {
   const { state } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const own = settingsOf(useSyncExternalStore(settings.subscribe, settings.get, settings.get).state);
   const [ignored, setIgnored] = useState<string | null>(null);
@@ -75,6 +80,12 @@ export function WhereScreen({ list, settings, products, ask, onClose }: Props) {
           <Txt style={styles.hint}>
             {`${best.shop.address ? `${best.shop.address}. ` : ''}זו הערכה, לפי מחירים ${age(best.shop.asOf, shown.now)}.`}
           </Txt>
+          {onShop && (
+            <Button
+              label="לקנות כאן" style={styles.go}
+              onPress={() => onShop({ id: best.shop.id, chain: best.shop.chain, name: shopName(best.shop) })}
+            />
+          )}
           <NotThere key={best.shop.id} shop={best.shop} onHide={hide} />
         </View>
       )}
@@ -285,6 +296,7 @@ const styles = StyleSheet.create({
   best: { gap: 4, padding: 18, paddingBottom: 6, borderRadius: 22, backgroundColor: color.violetPale },
   shop: { fontFamily: font.title, fontSize: 25, lineHeight: 33 },
   total: { fontFamily: font.title, fontSize: 34, lineHeight: 44, color: color.violet },
+  go: { marginTop: 10 },
   warning: { color: color.danger, fontSize: 16, lineHeight: 22 },
   second: { borderStartWidth: 7, borderColor: SECOND, paddingBottom: 6 },
   offer: { fontFamily: font.label, fontSize: 19, lineHeight: 26 },

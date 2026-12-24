@@ -5,14 +5,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addMonths, byCategory, daysIn, month, monthOf, readBudget, sameTimeBefore, trend, usualByCategory, usualTotal } from '../budget/budget.ts';
 import type { Month } from '../budget/budget.ts';
 import { advice } from '../budget/save.ts';
-import type { FinishedTrip, From } from '../budget/trips.ts';
 import { useCheaperShop } from '../budget/useCheaperShop.ts';
 import { category } from '../list/categories.ts';
 import { choose, settingsOf } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
 import { about, exact, products } from '../shop/text.ts';
 import type { Ask } from '../shop/useAnswer.ts';
+import type { From, Trip } from '../trips/trips.ts';
+import type { TripsStore } from '../trips/useTrips.ts';
 import { Button, Field, Icon, Txt } from './basics.tsx';
+import { AddPaid, FixTrip } from './PaidForms.tsx';
 import { MonthBars } from './MonthBars.tsx';
 import { color, ESTIMATE, font } from './theme.ts';
 
@@ -21,13 +23,15 @@ const monthName = (key: string) => MONTHS[Number(key.slice(5)) - 1]!;
 const FEW_CATEGORIES = 5;
 
 type Props = {
-  trips: FinishedTrip[];
+  trips: Trip[];
   settings: SettingsStore;
   /** null: no prices to compare with. */
   ask: Ask | null;
+  /** Changes the trips. null until they are open. */
+  change: TripsStore['change'] | null;
 };
 
-export function BudgetScreen({ trips, settings, ask }: Props) {
+export function BudgetScreen({ trips, settings, ask, change }: Props) {
   const own = settingsOf(useSyncExternalStore(settings.subscribe, settings.get, settings.get).state);
   const insets = useSafeAreaInsets();
   const now = Date.now();
@@ -65,7 +69,7 @@ export function BudgetScreen({ trips, settings, ask }: Props) {
 
         {trips.length === 0 && (
           <Txt style={styles.hint}>
-            כאן יופיעו הקניות שלכם, לאן הולך הכסף ואיפה אפשר לחסוך. זה מתחיל אחרי הקנייה הראשונה שתסיימו באפליקציה.
+            כאן יופיעו הקניות שלכם, לאן הולך הכסף ואיפה אפשר לחסוך. זה מתחיל אחרי הקנייה הראשונה שתסיימו באפליקציה, או כשתוסיפו כאן קנייה ביד.
           </Txt>
         )}
 
@@ -93,16 +97,17 @@ export function BudgetScreen({ trips, settings, ask }: Props) {
           </Group>
         )}
 
-        {shown.total > 0 && (
+        {byCategory(shown).some((part) => part.category !== null) && (
           <Group title="לאן הלך הכסף">
             <Categories key={key} month={shown} usual={key === current ? new Map() : usualByCategory(trips, key)} />
           </Group>
         )}
 
-        {trips.length > 0 && (
+        {(trips.length > 0 || change) && (
           <Group title="הקניות">
-            {shown.trips.length === 0 && <Txt style={styles.hint}>{`אין קניות ב${monthName(key)}.`}</Txt>}
-            {shown.trips.map((trip) => <TripRow key={trip.id} trip={trip} />)}
+            {trips.length > 0 && shown.trips.length === 0 && <Txt style={styles.hint}>{`אין קניות ב${monthName(key)}.`}</Txt>}
+            {shown.trips.map((trip) => <TripRow key={trip.id} trip={trip} change={change} />)}
+            {change && <AddPaid key={key} trips={trips} month={key} change={change} onAdded={(at) => show(monthOf(at))} />}
           </Group>
         )}
       </ScrollView>
@@ -250,7 +255,8 @@ function Source({ from }: { from: From }) {
 const priceText = (price: number | null, from: From) =>
   (price === null ? 'בלי מחיר' : from === 'receipt' ? exact(price) : `בערך ${about(price)}`);
 
-function TripRow({ trip: { finishedAt, shop, total, totalFrom, lines } }: { trip: FinishedTrip }) {
+function TripRow({ trip, change }: { trip: Trip; change: Props['change'] }) {
+  const { finishedAt, shop, total, totalFrom, lines } = trip;
   const [open, setOpen] = useState(false);
   const date = new Date(finishedAt);
   return (
@@ -275,6 +281,7 @@ function TripRow({ trip: { finishedAt, shop, total, totalFrom, lines } }: { trip
               <Txt style={[styles.line, priceFrom === 'estimate' && { color: color.muted }]}>{priceText(price, priceFrom)}</Txt>
             </View>
           ))}
+          {change && <FixTrip key={total} trip={trip} change={change} />}
         </View>
       )}
     </View>

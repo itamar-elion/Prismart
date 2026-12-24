@@ -2,6 +2,7 @@
 // estimates, or between an estimate and a receipt, may be a mistake of the estimate.
 import { priceBasket } from '@prismart/basket';
 import type { Agorot, Line } from '@prismart/basket';
+import { isBarcode } from '@prismart/prices/barcode';
 import { category } from '../list/categories.ts';
 import { DAY } from '../runout/suggest.ts';
 import { forBasket, isAway } from '../settings/settings.ts';
@@ -9,8 +10,8 @@ import type { Settings } from '../settings/settings.ts';
 import { toOffers } from '../shop/prices.ts';
 import type { Prices } from '../shop/prices.ts';
 import { about, exact, inShop, products, shopName } from '../shop/text.ts';
+import type { From, Trip } from '../trips/trips.ts';
 import { byCategory, month, monthOf, usualByCategory } from './budget.ts';
-import type { FinishedTrip, From } from './trips.ts';
 
 export type Advice = { key: string; title: string; text: string; saving: string | null; from: From };
 
@@ -19,9 +20,12 @@ const RECENT = 90 * DAY;
 const LEAST: Agorot = 100;
 const MOST = 4;
 
+/** Any other code belongs to one chain, where another chain may use the same number for something else. */
+const shared = (code: string | null): code is string => code !== null && isBarcode(code);
+
 type Paid = { name: string; quantity: number; unit: Agorot; shop: string; at: number };
 
-const placeKey = ({ shop }: FinishedTrip) => shop.id ?? shop.name;
+const placeKey = ({ shop }: Trip) => shop.id ?? shop.name;
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -30,12 +34,12 @@ function median(values: number[]): number {
 }
 
 /** What receipts say was paid for each product lately, the oldest first. */
-function paid(trips: FinishedTrip[], now: number): Map<string, (Paid & { place: string })[]> {
+function paid(trips: Trip[], now: number): Map<string, (Paid & { place: string })[]> {
   const all = new Map<string, (Paid & { place: string })[]>();
   for (const trip of [...trips].sort((a, b) => a.finishedAt - b.finishedAt)) {
     if (trip.finishedAt < now - RECENT || trip.finishedAt > now) continue;
     for (const { code, name, quantity, price, priceFrom } of trip.lines) {
-      if (code === null || price === null || priceFrom !== 'receipt' || !(quantity > 0)) continue;
+      if (!shared(code) || price === null || priceFrom !== 'receipt' || !(quantity > 0)) continue;
       const one = { name, quantity, unit: price / quantity, shop: trip.shop.name, place: placeKey(trip), at: trip.finishedAt };
       all.set(code, [...(all.get(code) ?? []), one]);
     }
@@ -51,7 +55,7 @@ function paidAt({ shop, at, unit }: Paid): string {
 
 type Ranked = Advice & { worth: Agorot };
 
-function fromReceipts(trips: FinishedTrip[], now: number): Ranked[] {
+function fromReceipts(trips: Trip[], now: number): Ranked[] {
   return [...paid(trips, now)].flatMap(([code, bought]): Ranked[] => {
     const last = bought.at(-1)!;
     // The latest price at each other place. Whatever it was before that no longer matters.
@@ -80,7 +84,7 @@ function fromReceipts(trips: FinishedTrip[], now: number): Ranked[] {
 }
 
 /** A category that already passed what it costs in a whole ordinary month. */
-function fromCategories(trips: FinishedTrip[], now: number): Ranked[] {
+function fromCategories(trips: Trip[], now: number): Ranked[] {
   const key = monthOf(now);
   const usual = usualByCategory(trips, key);
   const current = month(trips, key);
@@ -96,7 +100,7 @@ function fromCategories(trips: FinishedTrip[], now: number): Ranked[] {
 }
 
 /** What the household buys again and again, and where it usually does. null: too little to compare. */
-export function regularBasket(trips: FinishedTrip[], now: number): { shop: string; lines: Line[] } | null {
+export function regularBasket(trips: Trip[], now: number): { shop: string; lines: Line[] } | null {
   const recent = trips.filter(({ finishedAt, shop }) => shop.id !== null && finishedAt > now - RECENT && finishedAt <= now)
     .sort((a, b) => a.finishedAt - b.finishedAt);
   const visits = new Map<string, number>();
@@ -104,7 +108,7 @@ export function regularBasket(trips: FinishedTrip[], now: number): { shop: strin
   for (const { id, shop, lines } of recent) {
     visits.set(shop.id!, (visits.get(shop.id!) ?? 0) + 1);
     for (const { code, quantity } of lines) {
-      if (code !== null && quantity > 0) bought.set(code, { trips: (bought.get(code)?.trips ?? new Set()).add(id), quantity });
+      if (shared(code) && quantity > 0) bought.set(code, { trips: (bought.get(code)?.trips ?? new Set()).add(id), quantity });
     }
   }
   const lines = [...bought].filter(([, one]) => one.trips.size >= 2).map(([code, { quantity }]) => ({ id: code, quantity, barcodes: [code] }));
@@ -142,7 +146,7 @@ export function cheaperShop({ shop, lines }: { shop: string; lines: Line[] }, pr
 }
 
 /** What to say now, the most worthwhile first. */
-export function advice(trips: FinishedTrip[], now: number, shop: Advice | null = null): Advice[] {
+export function advice(trips: Trip[], now: number, shop: Advice | null = null): Advice[] {
   const ranked = [...fromReceipts(trips, now), ...fromCategories(trips, now)].sort((a, b) => b.worth - a.worth);
   // The category closes the list, and must not be pushed out by yet another product.
   const [products, categories] = [ranked.filter(({ worth }) => worth > 0), ranked.filter(({ worth }) => worth === 0)];

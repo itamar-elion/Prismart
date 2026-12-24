@@ -3,6 +3,6 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./chains": "./src/chains.ts" },
+  "exports": { ".": "./src/index.ts", "./barcode": "./src/barcode.ts", "./chains": "./src/chains.ts" },
   "scripts": { "typecheck": "tsc --noEmit" }
 }

@@ -103,8 +103,23 @@ What the finished trips of a month cost, against a budget the household sets, an
 - The month the first trip was recorded in is not an ordinary month, so nothing is compared with it.
 - Suggestions: the regular basket at another branch, at today's prices; a product that receipts show for less elsewhere;
   a product whose price rose; a category that passed its ordinary month.
+- A purchase that never was a list, such as cash at the market, is added by hand: where, when and how much. A wrong amount
+  is corrected in the trip itself.
 - Built in `mobile/src/budget` and `mobile/src/ui/Budget.tsx`. Tried on made-up trips only. **Done when** a month's total
   matches the household's receipts, and one suggestion was worth following.
+
+## 8. Shopping
+
+The list is the home screen, and the shopping has its own (`mobile/src/ui/Shopping.tsx`), next to the budget in the bar
+at the bottom.
+
+- Choose the shop, and tick by department. The order of the departments is learned from the last trips at the same shop.
+- The trip ends with the button or with the last tick, and can be opened again. Something can be added at the last minute,
+  also after the end, and what was paid can be typed in.
+- One trip at a time for a household, shared by its phones. A trip that nobody ended is closed by itself.
+- A finished trip (`Trip` in `mobile/src/trips/trips.ts`) keeps what each line was expected to cost and which promotion was
+  counted, so that a receipt can later be compared with it line by line. This is kept for 45 days, and the trip for 400.
+- **Done when** the household did four real trips with it, and the order of the departments fits its usual shop.
 
 ## Later
 
