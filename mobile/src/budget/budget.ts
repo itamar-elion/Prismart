@@ -2,13 +2,13 @@
 // what a receipt says or an estimate, and the two are never added up without saying so.
 import type { Agorot } from '@prismart/basket';
 import { MAX_BUDGET } from '../settings/settings.ts';
-import type { FinishedTrip } from './trips.ts';
+import type { Trip } from '../trips/trips.ts';
 
 export type Month = {
   /** 'YYYY-MM', by the phone's clock. */
   key: string;
   /** The latest first. */
-  trips: FinishedTrip[];
+  trips: Trip[];
   total: Agorot;
   receipt: Agorot;
   estimate: Agorot;
@@ -33,10 +33,10 @@ export function daysIn(key: string): number {
   return new Date(year, month, 0).getDate();
 }
 
-export function month(trips: FinishedTrip[], key: string, untilDay = 31): Month {
+export function month(trips: Trip[], key: string, untilDay = 31): Month {
   const own = trips.filter(({ finishedAt }) => monthOf(finishedAt) === key && new Date(finishedAt).getDate() <= untilDay)
     .sort((a, b) => b.finishedAt - a.finishedAt);
-  const sum = (from: FinishedTrip['totalFrom']) =>
+  const sum = (from: Trip['totalFrom']) =>
     own.reduce((total, trip) => (trip.totalFrom === from ? total + (trip.total ?? 0) : total), 0);
   const [receipt, estimate] = [sum('receipt'), sum('estimate')];
   return {
@@ -48,11 +48,11 @@ export function month(trips: FinishedTrip[], key: string, untilDay = 31): Month 
 }
 
 /** The month the first trip was recorded in. It may have begun without the app, so nothing is compared with it. */
-const firstMonth = (trips: FinishedTrip[]): string | null =>
+const firstMonth = (trips: Trip[]): string | null =>
   (trips.length ? monthOf(Math.min(...trips.map(({ finishedAt }) => finishedAt))) : null);
 
 /** Up to `most` whole months before `key`, the latest first. */
-function wholeMonths(trips: FinishedTrip[], key: string, most: number): Month[] {
+function wholeMonths(trips: Trip[], key: string, most: number): Month[] {
   const first = firstMonth(trips);
   const found: Month[] = [];
   for (let at = addMonths(key, -1); first !== null && at > first && found.length < most; at = addMonths(at, -1)) found.push(month(trips, at));
@@ -60,14 +60,14 @@ function wholeMonths(trips: FinishedTrip[], key: string, most: number): Month[] 
 }
 
 /** `count` months up to `key`, the oldest first, without the empty ones from before the first trip. */
-export function trend(trips: FinishedTrip[], key: string, count = 6): Month[] {
+export function trend(trips: Trip[], key: string, count = 6): Month[] {
   const first = firstMonth(trips) ?? key;
   return Array.from({ length: count }, (_, i) => addMonths(key, i + 1 - count)).filter((at) => at >= first || at === key)
     .map((at) => month(trips, at));
 }
 
 /** What an ordinary month costs. null before there is a whole month to learn from. */
-export function usualTotal(trips: FinishedTrip[], key: string): Agorot | null {
+export function usualTotal(trips: Trip[], key: string): Agorot | null {
   const months = wholeMonths(trips, key, 3).filter(({ total }) => total > 0);
   return months.length ? Math.round(months.reduce((sum, { total }) => sum + total, 0) / months.length) : null;
 }
@@ -76,7 +76,7 @@ export function usualTotal(trips: FinishedTrip[], key: string): Agorot | null {
  * What was spent by this day of the previous month. A few big trips make a month, so stretching the days so far over the
  * rest of it would frighten people after every big one.
  */
-export function sameTimeBefore(trips: FinishedTrip[], now: number): Agorot | null {
+export function sameTimeBefore(trips: Trip[], now: number): Agorot | null {
   const [before] = wholeMonths(trips, monthOf(now), 1);
   if (!before?.total) return null;
   const today = new Date(now);
@@ -102,7 +102,7 @@ export function byCategory({ trips }: Pick<Month, 'trips'>): { category: string 
 }
 
 /** What each category costs in an ordinary month. Empty before there are two whole months. */
-export function usualByCategory(trips: FinishedTrip[], key: string): Map<string, Agorot> {
+export function usualByCategory(trips: Trip[], key: string): Map<string, Agorot> {
   const months = wholeMonths(trips, key, 3).filter(({ total }) => total > 0);
   const usual = new Map<string, Agorot>();
   if (months.length < 2) return usual;

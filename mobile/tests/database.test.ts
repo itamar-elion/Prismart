@@ -86,10 +86,10 @@ describe('who sees and changes a household', () => {
     assert.deepEqual(rows, []);
   });
 
-  test('live updates cover the items, the rules, the chosen products and the settings', async () => {
+  test('live updates cover the items, the rules, the chosen products, the settings and the trips', async () => {
     const { rows } = await on.db.query<{ tablename: string }>(
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`);
-    assert.deepEqual(rows.map((row) => row.tablename), ['category_places', 'household_settings', 'items', 'matches']);
+    assert.deepEqual(rows.map((row) => row.tablename), ['category_places', 'household_settings', 'items', 'matches', 'trips']);
   });
 });
 

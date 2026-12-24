@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addMonths, byCategory, daysIn, month, monthOf, readBudget, sameTimeBefore, trend, usualByCategory, usualTotal } from '../budget/budget.ts';
 import type { Month } from '../budget/budget.ts';
 import { advice } from '../budget/save.ts';
-import type { FinishedTrip, From } from '../budget/trips.ts';
+import type { From, Trip } from '../trips/trips.ts';
 import { useCheaperShop } from '../budget/useCheaperShop.ts';
 import { category } from '../list/categories.ts';
 import { choose, settingsOf } from '../settings/settings.ts';
@@ -21,7 +21,7 @@ const monthName = (key: string) => MONTHS[Number(key.slice(5)) - 1]!;
 const FEW_CATEGORIES = 5;
 
 type Props = {
-  trips: FinishedTrip[];
+  trips: Trip[];
   settings: SettingsStore;
   /** null: no prices to compare with. */
   ask: Ask | null;
@@ -250,7 +250,7 @@ function Source({ from }: { from: From }) {
 const priceText = (price: number | null, from: From) =>
   (price === null ? 'בלי מחיר' : from === 'receipt' ? exact(price) : `בערך ${about(price)}`);
 
-function TripRow({ trip: { finishedAt, shop, total, totalFrom, lines } }: { trip: FinishedTrip }) {
+function TripRow({ trip: { finishedAt, shop, total, totalFrom, lines } }: { trip: Trip }) {
   const [open, setOpen] = useState(false);
   const date = new Date(finishedAt);
   return (

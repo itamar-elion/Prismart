@@ -17,3 +17,8 @@ export const listKey = (user: string, home: string) => `list:${user}:${home}`;
 export const LOCAL_SETTINGS = 'settings:local';
 export const settingsKey = (user: string, home: string) => `settings:${user}:${home}`;
 export const historyKey = (user: string, home: string) => `history:${user}:${home}`;
+
+export const LOCAL_TRIPS = 'trips:local';
+export const tripsKey = (user: string, home: string) => `trips:${user}:${home}`;
+/** The branches to choose from, for when there is no reception inside the shop. */
+export const BRANCHES = 'branches';

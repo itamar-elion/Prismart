@@ -1,9 +1,11 @@
 import { Assistant_600SemiBold } from '@expo-google-fonts/assistant/600SemiBold';
 import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
 import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
+import * as Crypto from 'expo-crypto';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useUser } from './auth/session.ts';
 import { useHome } from './home.ts';
@@ -13,13 +15,23 @@ import { useProducts } from './match/useProducts.ts';
 import { useNearby } from './nearby/useNearby.ts';
 import { useHistory } from './runout/useHistory.ts';
 import { useSettings } from './settings/useSettings.ts';
+import type { SettingsStore } from './settings/useSettings.ts';
 import { askPrices } from './shop/useAnswer.ts';
+import type { Ask } from './shop/useAnswer.ts';
 import { supabase } from './supabase.ts';
 import type { Supabase } from './supabase.ts';
+import { finishedTrips, goTo, openTrip } from './trips/trips.ts';
+import { useBranches } from './trips/useBranches.ts';
+import type { Branch } from './trips/useBranches.ts';
+import { useTrips } from './trips/useTrips.ts';
+import type { TripsStore } from './trips/useTrips.ts';
 import { Button, Rtl, Txt } from './ui/basics.tsx';
+import { BudgetScreen } from './ui/Budget.tsx';
 import { HouseholdSheet, NoHousehold } from './ui/Household.tsx';
 import { ListScreen } from './ui/ListScreen.tsx';
 import { SettingsScreen } from './ui/Settings.tsx';
+import { ShoppingScreen } from './ui/Shopping.tsx';
+import { Tabs } from './ui/Tabs.tsx';
 import { color } from './ui/theme.ts';
 import { WhereScreen } from './ui/Where.tsx';
 import { Centered, Welcome } from './ui/Welcome.tsx';
@@ -41,10 +53,55 @@ function PhoneOnly() {
   const history = useHistory(list, null);
   const settings = useSettings(null);
   const nearby = useNearby(list, settings, null);
+  const trips = useTrips(null);
+  const [screen, setScreen] = useState<Screen>('list');
   const [open, setOpen] = useState(false);
   if (open && list && settings) return <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} />;
-  return list && <ListScreen list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
+  return list && (
+    <Screens
+      list={list} trips={trips} settings={settings} branches={NO_BRANCHES} ask={null} now={screen} onChange={setScreen}
+      home={<ListScreen list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />}
+    />
+  );
 }
+
+const NO_BRANCHES: Branch[] = [];
+
+type ScreensProps = {
+  list: ListStore; trips: TripsStore | null; settings: SettingsStore | null; branches: Branch[]; ask: Ask | null; home: ReactNode;
+  now: Screen; onChange: (screen: Screen) => void;
+};
+type Screen = 'list' | 'shopping' | 'budget';
+
+/** The list at home, the shopping itself, and what it all came to. */
+function Screens({ list, trips, settings, branches, ask, home, now, onChange }: ScreensProps) {
+  const [summary, setSummary] = useState<string | null>(null);
+  const get = useCallback(() => trips?.get() ?? null, [trips]);
+  const shown = useSyncExternalStore(trips?.subscribe ?? NEVER, get, get);
+  const shopping = shown !== null && openTrip(shown.state) !== null;
+  const finished = useMemo(() => (shown ? finishedTrips(shown.state) : []), [shown]);
+  return (
+    <Tabs
+      tabs={[
+        { key: 'list', label: 'הרשימה', icon: 'list' },
+        { key: 'shopping', label: 'קנייה', icon: 'cart', mark: shopping },
+        { key: 'budget', label: 'תקציב', icon: 'wallet' },
+      ]}
+      now={now} onChange={(key) => { setSummary(null); onChange(key); }}
+    >
+      {now === 'shopping' && trips && settings
+        ? (
+          <ShoppingScreen
+            list={list} trips={trips} settings={settings} branches={branches} ask={ask}
+            summary={summary} onSummary={setSummary} onDone={() => onChange('list')}
+          />
+        )
+        : now === 'budget' && settings ? <BudgetScreen trips={finished} settings={settings} ask={ask} /> : home}
+    </Tabs>
+  );
+}
+
+const NEVER = () => () => undefined;
 
 function Account({ supabase }: { supabase: Supabase }) {
   const user = useUser(supabase);
@@ -85,7 +142,10 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
   const nearby = useNearby(list, settings, supabase);
   const products = useProducts(supabase);
   const history = useHistory(list, { supabase, user, home });
+  const trips = useTrips({ supabase, user, home });
+  const branches = useBranches(supabase);
   const [menu, setMenu] = useState(false);
+  const [screen, setScreen] = useState<Screen>('list');
   const [open, setOpen] = useState(false);
   const [where, setWhere] = useState(false);
   const ask = useMemo(() => askPrices(supabase), [supabase]);
@@ -94,11 +154,25 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
       {open && list && settings
         ? <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} onAccount={() => setMenu(true)} />
         : where && list && settings && products
-          ? <WhereScreen list={list} settings={settings} products={products} ask={ask} onClose={() => setWhere(false)} />
+          ? (
+            <WhereScreen
+              list={list} settings={settings} products={products} ask={ask} onClose={() => setWhere(false)}
+              onShop={trips && ((shop) => {
+                trips.change((now) => goTo(now, Crypto.randomUUID(), shop, Date.now()));
+                setWhere(false);
+                setScreen('shopping');
+              })}
+            />
+          )
           : list && (
-            <ListScreen
-              list={list} products={products} history={history} nearby={nearby} settings={settings}
-              onSettings={() => setOpen(true)} onMenu={() => setMenu(true)} onWhere={() => setWhere(true)}
+            <Screens
+              list={list} trips={trips} settings={settings} branches={branches} ask={ask} now={screen} onChange={setScreen}
+              home={(
+                <ListScreen
+                  list={list} products={products} history={history} nearby={nearby} settings={settings}
+                  onSettings={() => setOpen(true)} onMenu={() => setMenu(true)} onWhere={() => setWhere(true)}
+                />
+              )}
             />
           )}
       {list && <DeniedWatch list={list} onDenied={onDenied} />}

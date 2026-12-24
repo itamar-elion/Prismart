@@ -1,5 +1,5 @@
 // Made-up trips for the budget tests.
-import type { FinishedTrip, From, TripLine } from '../src/budget/trips.ts';
+import type { From, Trip, TripLine } from '../src/trips/trips.ts';
 
 export const HOME = { id: 'keshet:1', chain: 'keshet', name: 'קשת המרכז' };
 export const OTHER = { id: 'tzamarot:7', chain: 'tzamarot', name: 'צמרות התחנה' };
@@ -9,9 +9,9 @@ export const on = (year: number, month: number, day: number) => new Date(year, m
 
 let count = 0;
 export function line(category: string, price: number | null, rest: Partial<TripLine> = {}): TripLine {
-  return { id: `l${++count}`, name: category, quantity: 1, category, code: null, price, priceFrom: 'receipt', ...rest };
+  return { id: `l${++count}`, name: category, quantity: 1, category, tickedAt: 0, code: null, price, priceFrom: 'receipt', expected: null, ...rest };
 }
 
-export function trip(finishedAt: number, total: number | null, totalFrom: From = 'receipt', lines: TripLine[] = [], shop: FinishedTrip['shop'] = HOME): FinishedTrip {
-  return { id: `t${++count}`, finishedAt, shop, total, totalFrom, lines };
+export function trip(finishedAt: number, total: number | null, totalFrom: From = 'receipt', lines: TripLine[] = [], shop: Trip['shop'] = HOME): Trip {
+  return { id: `t${++count}`, startedAt: finishedAt, finishedAt, shop, total, totalFrom, lines };
 }

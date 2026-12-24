@@ -5,10 +5,10 @@ import type { Prices, Wanted } from '../shop/prices.ts';
 import type { Ask } from '../shop/useAnswer.ts';
 import { cheaperShop, regularBasket } from './save.ts';
 import type { Advice } from './save.ts';
-import type { FinishedTrip } from './trips.ts';
+import type { Trip } from '../trips/trips.ts';
 
 /** Asks once for today's prices of the regular basket. Without them the other suggestions still stand. */
-export function useCheaperShop(ask: Ask | null, trips: FinishedTrip[], settings: Settings, now: number): { shop: Advice | null; failed: boolean } {
+export function useCheaperShop(ask: Ask | null, trips: Trip[], settings: Settings, now: number): { shop: Advice | null; failed: boolean } {
   const [found, setFound] = useState<{ wanted: string; prices: Prices } | null>(null);
   const [failed, setFailed] = useState(false);
   const basket = regularBasket(trips, now);
