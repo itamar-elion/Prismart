@@ -46,8 +46,8 @@ describe('when something is suggested', () => {
   });
 
   test('spellings of one product count together, and matching can say more', () => {
-    const mixed = [...bought('קוטג׳', [0, 14, 28]), ...bought("קוטג'", [7, 21, 35])];
-    assert.deepEqual(names(mixed, 42), ["קוטג'"]);
+    const mixed = [...bought('קוטג׳', [0, 14, 28]), ...bought("קוטג'", [7, 21]), ...bought('2 קוטג׳', [35])];
+    assert.deepEqual(names(mixed, 42), ['2 קוטג׳']);
     const brands = [...bought('קוטג׳ א', [0, 14, 28]), ...bought('קוטג׳ ב', [7, 21, 35])];
     assert.deepEqual(names(brands, 42), []);
     assert.deepEqual(names(brands, 42, { group: (name) => name.split(' ')[0]! }), ['קוטג׳ ב']);

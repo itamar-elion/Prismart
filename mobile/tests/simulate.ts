@@ -4,8 +4,7 @@
 // takes the line off the screen. What they buy comes from what is left in the cupboard, day by day, and never from the
 // suggestions, so a suggestion is right only if they went and bought the product anyway.
 import { pathToFileURL } from 'node:url';
-import { nameKey } from '../src/list/categories.ts';
-import { DAY, MIN_PURCHASES, suggest } from '../src/runout/suggest.ts';
+import { DAY, MIN_PURCHASES, sameItem, suggest } from '../src/runout/suggest.ts';
 import type { Dismissal, Purchase } from '../src/runout/suggest.ts';
 
 type Product = {
@@ -95,10 +94,10 @@ export function simulate(seed: number, options: { shownOnly?: number } = {}): Sc
     if (!away(day)) {
       if (lines.length) daysWithLine++;
       most = Math.max(most, all.length);
-      for (const name of shown.keys()) if (!all.some((line) => nameKey(line.name) === name)) shown.delete(name);
+      for (const name of shown.keys()) if (!all.some((line) => sameItem(line.name) === name)) shown.delete(name);
       for (const line of lines) {
-        const key = nameKey(line.name);
-        const home = homes.find((one) => nameKey(one.name) === key);
+        const key = sameItem(line.name);
+        const home = homes.find((one) => sameItem(one.name) === key);
         const wanted = !!home && day >= (home.from ?? 0) && day <= (home.until ?? DAYS);
         const full = !wanted || home.left > 0.35 * (home.buys ?? 1);
         if (!shown.has(key)) {
@@ -145,9 +144,9 @@ export function simulate(seed: number, options: { shownOnly?: number } = {}): Sc
       const quantity = Math.max(1, Math.round(buys * (chance() < 0.15 ? between(0.5, 1.6) : 1) * (holiday(day) && chance() < 0.3 ? 2 : 1))) * sale;
       home.left += quantity;
       home.age = 0;
-      const key = nameKey(home.name);
+      const key = sameItem(home.name);
       // Some purchases are never ticked in the app.
-      const before = purchases.filter((purchase) => nameKey(purchase.name) === key).length;
+      const before = purchases.filter((purchase) => sameItem(purchase.name) === key).length;
       open.delete(key);
       real.push({ name: key, day, counted: before >= MIN_PURCHASES });
       if (chance() < 0.05) continue;

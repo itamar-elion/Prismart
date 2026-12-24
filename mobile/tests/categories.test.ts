@@ -34,4 +34,13 @@ test('repeats a category that was chosen for the same name', () => {
 test('the same name is recognised whatever the marks, and another product is not', () => {
   assert.ok(sameName("קוטג'", 'קוטג '));
   assert.ok(!sameName('חלב', 'חלב סויה'));
+  assert.ok(sameName('מלפפון', 'מלפפונים'));
+  assert.ok(sameName('העגבניות', 'עגבניה'));
+  assert.ok(!sameName('תפוח', 'תפוח אדמה'));
+});
+
+test('names without letters are compared as they are written', () => {
+  assert.ok(!sameName('🍕', '🍎'));
+  assert.ok(sameName('🍕', ' 🍕 '));
+  assert.ok(!sameName('🍕', ''));
 });

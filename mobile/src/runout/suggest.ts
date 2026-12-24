@@ -3,7 +3,7 @@
 // For each product: the days between purchases, for the amount bought, give a usual gap and how much it varies. A
 // product is worth asking about when its usual gap has about passed and it would normally be bought in the next days.
 
-import { nameKey } from '../list/categories.ts';
+import { itemKey } from '@prismart/match';
 
 export type Purchase = { id: string; name: string; quantity: number; category: string; at: number };
 export type Dismissal = { id: string; name: string; at: number };
@@ -43,6 +43,14 @@ const SAME_TRIP = DAY;
 /** How far ahead "the next days" goes: until the next shopping, and further for what lasts long. */
 const AHEAD_DAYS = 4;
 const ahead = (gap: number) => Math.max(AHEAD_DAYS * DAY, 0.3 * gap);
+
+/** itemKey, remembered: the same few names come back hundreds of times in a year. */
+const itemKeys = new Map<string, string>();
+export function sameItem(name: string): string {
+  const key = itemKeys.get(name) ?? itemKey(name);
+  itemKeys.set(name, key);
+  return key;
+}
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -121,7 +129,7 @@ function quietUntil(dismissed: number[], bought: number[], gap: number): number 
 }
 
 /** What to ask about now, the most certain first. */
-export function suggest({ purchases, dismissals = [], open = [], now, group = nameKey }: Input): Suggestion[] {
+export function suggest({ purchases, dismissals = [], open = [], now, group = sameItem }: Input): Suggestion[] {
   const past = purchases.filter(({ at }) => at <= now).sort((a, b) => a.at - b.at);
   const clock = kitchenClock(past, now);
   const onList = new Set(open.map(group));

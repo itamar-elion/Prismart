@@ -29,6 +29,9 @@ Read the price and promotion files the chains must publish by law, every morning
 - The first time an item is added, offer three or four real products. The choice is kept. "Any brand" is a choice too.
 - Chains are joined by barcode. Private labels have no shared barcode, so they count only under "any brand".
 - **Done when** 100 products the household buys are matched, each with a price in at least two chains.
+- Built in `packages/match` and shown in the list once prices are loaded; until then nothing asks. Tested only on invented
+  product names (`packages/match/tests/catalogue.ts`): check it on the first real day of prices. "Any brand" joins only
+  products whose names say the same kind and size, so it leaves some out. No product photos.
 
 ## 4. Where to shop
 
@@ -40,7 +43,13 @@ Read the price and promotion files the chains must publish by law, every morning
 - Built in `packages/basket`, not yet connected to the app. Known gap: limits such as "up to 2 per customer" are not
   read from the promotion files yet, so an estimate can come out too low.
 
-## 5. What is about to run out
+## 5. Places nearby
+
+When a category is bought at a regular shop and the household has none yet, suggest a few, such as a butcher near home or
+near the supermarket of the coming trip. Being defined with the owner: which kinds of shops, near what, and what makes
+one worth suggesting.
+
+## 6. What is about to run out
 
 - Guess it from the purchases, and ask in one line above the list: add, or "still have some". Nothing before a third
   purchase. `npm run simulate -w mobile` shows how good the guesses are on made-up households.

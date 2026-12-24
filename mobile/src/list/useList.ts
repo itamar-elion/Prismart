@@ -47,6 +47,7 @@ export function useList(remote: { supabase: Supabase; user: string; home: string
       ? supabase.channel(`list:${home}`)
           .on('postgres_changes', { event: '*', table: 'items', ...filter }, () => void opened.sync())
           .on('postgres_changes', { event: '*', table: 'category_places', ...filter }, () => void opened.sync())
+          .on('postgres_changes', { event: '*', table: 'matches', ...filter }, () => void opened.sync())
           .subscribe((status) => { if (status === 'SUBSCRIBED') void opened.sync(); })
       : null;
 

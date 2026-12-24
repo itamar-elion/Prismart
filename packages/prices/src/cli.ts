@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CHAINS } from './chains.ts';
 import { type BranchPrices, type Failure, readChain } from './read.ts';
-import { saveToSupabase } from './save.ts';
+import { savedBranches, saveToSupabase, SUPABASE_URL } from './save.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -24,13 +24,14 @@ if (values.help || unknown.length || badLimit) {
   --limit   at most N Jerusalem branches of each chain
   --keep    leaves the downloaded files, and a report, in data/
   --branches  prints the branches in full, for known-branches.json
-  --save    writes to Supabase; needs SUPABASE_URL and SUPABASE_SECRET_KEY in the environment`);
+  --save    writes to Supabase; needs SUPABASE_SECRET_KEY, which npm run prices:setup keeps in .env.local`);
   process.exit(values.help ? 0 : 1);
 }
 
-const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = process.env;
-if (values.save && !(url && key)) {
-  console.error('--save needs SUPABASE_URL and SUPABASE_SECRET_KEY in the environment');
+const url = (process.env.SUPABASE_URL ?? SUPABASE_URL).replace(/\/$/, '');
+const key = process.env.SUPABASE_SECRET_KEY;
+if (values.save && !key) {
+  console.error('--save needs the secret key. Run npm run prices:setup once.');
   process.exit(1);
 }
 
@@ -48,7 +49,9 @@ const describe = ({ branch, items, promos }: BranchPrices) => {
 const failures: Failure[] = [];
 for (const chain of CHAINS.filter((c) => !positionals.length || positionals.includes(c.key))) {
   say(`${chain.key} (${chain.name})`);
+  const known = values.save ? await savedBranches(url, key!, chain).catch(() => []) : undefined;
   const result = await readChain(chain, {
+    ...(known && { known }),
     ...(limit && { limit }),
     ...(values.keep && {
       keep: async (c, name, data) => {
@@ -58,7 +61,7 @@ for (const chain of CHAINS.filter((c) => !positionals.length || positionals.incl
       },
     }),
     save: async (c, prices) => {
-      if (values.save) await saveToSupabase(url!, key!, c, prices);
+      if (values.save) await saveToSupabase(url, key!, c, prices);
       describe(prices);
     },
   });
@@ -68,8 +71,8 @@ for (const chain of CHAINS.filter((c) => !positionals.length || positionals.incl
   failures.push(...result.failures);
 }
 say(failures.length ? `\n${failures.length} failed` : '\nAll read');
-if (values.keep) {
+if (values.keep || values.save) {
   await mkdir('data', { recursive: true });
-  await writeFile(join('data', 'report.txt'), `${lines.join('\n')}\n`);
+  await writeFile(join('data', 'report.txt'), `${new Date().toISOString()}${values.save ? ', saved' : ''}\n\n${lines.join('\n')}\n`);
 }
 process.exitCode = failures.length ? 1 : 0;

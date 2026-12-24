@@ -10,7 +10,7 @@ const add = (id: string, name = id) => (state: ListState) =>
 /** A phone's storage, and a server that can be out of reach or lose its answers. */
 function world() {
   const disk: { text: string | null } = { text: null };
-  const server = { list: { items: [], places: [] } as Snapshot, mode: 'up' as 'up' | 'down' | 'mute', calls: 0 };
+  const server = { list: { items: [], places: [], matches: [] } as Snapshot, mode: 'up' as 'up' | 'down' | 'mute', calls: 0 };
   const send = async (changes: Change[]) => {
     server.calls++;
     await null;

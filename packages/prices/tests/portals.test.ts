@@ -86,3 +86,8 @@ test('without a list of branches, the remembered one is used', async () => {
   await readChain(chain('osherad'), { portal: portal(), known: [{ storeId: '7', name: 'א', address: '', city: '3000' }], save });
   assert.deepEqual(saved, ['7']);
 });
+
+test('an empty memory in the database does not hide the list kept in the code', async () => {
+  const result = await readChain(chain('osherad'), { portal: openPortal(chain('osherad'), new Http(fakePublished('', false), none)), known: [], save: async () => {} });
+  assert.match(result.failures[0]!.reason, /no branches file/);
+});

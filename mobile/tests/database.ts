@@ -1,11 +1,12 @@
 // The real migrations on a real Postgres, prepared the way Supabase prepares it.
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 
 const MIGRATIONS = new URL('../../supabase/migrations/', import.meta.url);
 
 export async function openDatabase() {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { pg_trgm } });
   await db.exec(`
     create role anon nologin;
     create role authenticated nologin;
@@ -20,9 +21,7 @@ export async function openDatabase() {
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     create publication supabase_realtime;
   `);
-  for (const file of (await readdir(MIGRATIONS)).sort()) {
-    if (/_(list|dismissals)\.sql$/.test(file)) await db.exec(await readFile(new URL(file, MIGRATIONS), 'utf8'));
-  }
+  for (const file of (await readdir(MIGRATIONS)).sort()) await db.exec(await readFile(new URL(file, MIGRATIONS), 'utf8'));
 
   /** Runs one query the way the API runs it for this person; null is someone who has not signed in. */
   async function as<T = Record<string, unknown>>(user: string | null, sql: string, params: unknown[] = []) {
