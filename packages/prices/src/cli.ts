@@ -9,7 +9,7 @@ import { saveToSupabase } from './save.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { limit: { type: 'string' }, keep: { type: 'boolean' }, save: { type: 'boolean' }, help: { type: 'boolean' } },
+  options: { limit: { type: 'string' }, keep: { type: 'boolean' }, save: { type: 'boolean' }, branches: { type: 'boolean' }, help: { type: 'boolean' } },
 });
 
 const unknown = positionals.filter((key) => !CHAINS.some((chain) => chain.key === key));
@@ -23,6 +23,7 @@ if (values.help || unknown.length || badLimit) {
   chain     ${CHAINS.map((chain) => chain.key).join(', ')} (all of them if none is named)
   --limit   at most N Jerusalem branches of each chain
   --keep    leaves the downloaded files, and a report, in data/
+  --branches  prints the branches in full, for known-branches.json
   --save    writes to Supabase; needs SUPABASE_URL and SUPABASE_SECRET_KEY in the environment`);
   process.exit(values.help ? 0 : 1);
 }
@@ -61,6 +62,7 @@ for (const chain of CHAINS.filter((c) => !positionals.length || positionals.incl
       describe(prices);
     },
   });
+  if (values.branches) say(`  branches ${JSON.stringify(result.branches)}`);
   if (!result.branches.length && !result.failures.length) say('  no branches in Jerusalem');
   for (const failure of result.failures) say(`  FAILED ${failure.branch ?? 'the whole chain'}: ${failure.reason}`);
   failures.push(...result.failures);
