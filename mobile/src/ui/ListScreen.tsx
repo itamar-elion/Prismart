@@ -16,6 +16,7 @@ import type { Products } from '../match/products.ts';
 import { useQuestion } from '../match/useProducts.ts';
 import type { Nearby } from '../nearby/useNearby.ts';
 import type { HistoryStore } from '../runout/store.ts';
+import type { Purchase } from '../runout/suggest.ts';
 import { setTrip } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
 import { currentTrip } from '../shop/trip.ts';
@@ -31,6 +32,8 @@ import { Spectrum } from './Spectrum.tsx';
 import { color, font, placeColor, SECOND } from './theme.ts';
 
 const BAR_MS = 6000;
+const NONE: Purchase[] = [];
+const never = () => () => undefined;
 
 type Props = {
   list: ListStore;
@@ -53,6 +56,9 @@ export function ListScreen({
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
   const [writing, setWriting] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const pastOf = () => history?.get().purchases ?? NONE;
+  const purchases = useSyncExternalStore(history?.subscribe ?? never, pastOf, pastOf);
   const insets = useSafeAreaInsets();
   const shown = view(state);
   const trip = currentTrip(useTrip(settings), shown);
@@ -117,10 +123,13 @@ export function ListScreen({
     list.change((now) => setMatch(now, item.name, choice, Date.now()));
     if (choice) setBar({ text: `${item.name}: ${choice.label}`, action: 'שינוי', run: () => setOpen(item.id) });
   };
+  /** A choice says nothing about what is bought at a shop of its own. */
+  const matchOf = (item: Item) => (placeOf(shown.places, item.category) === null ? findMatch(shown.matches, item.name) : undefined);
   const row = (item: Item, tint: string) => (
     <ItemRow
       key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops} nearby={nearby}
       open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)}
+      label={products ? matchOf(item)?.choice?.label : undefined}
       product={products && placeOf(shown.places, item.category) === null && (
         <ProductLine
           products={products} item={item} match={findMatch(shown.matches, item.name)} onChoose={(choice) => match(item, choice)}
@@ -156,7 +165,7 @@ export function ListScreen({
 
           <View style={styles.top}>
             <Composer
-              known={shown.items}
+              known={shown.items} purchases={purchases}
               onAdd={add} onWriting={setWriting}
             />
           </View>
@@ -181,14 +190,16 @@ export function ListScreen({
               </View>
             )}
             {which && !question && !writing && (
-              <ProductQuestion key={which.item.id} question={which} onChoose={(choice) => match(which.item, choice)} />
+              <ProductQuestion
+                key={which.item.id} question={which} open={choosing} onOpen={setChoosing} onChoose={(choice) => match(which.item, choice)}
+              />
             )}
             {history && !writing && (
-              <RunningOut list={list} history={history} open={shown.items} most={question || which ? 1 : 3} onBar={setBar} />
+              <RunningOut list={list} history={history} open={shown.items} most={question || (which && choosing) ? 1 : 3} onBar={setBar} />
             )}
             {byPlace.length === 0 && (
               <Txt style={styles.empty}>
-                {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, וכל מוצר מגיע למקום שבו קונים אותו.'}
+                {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, גם כמה מוצרים יחד עם פסיקים ביניהם.'}
               </Txt>
             )}
             {onWhere && products && byPlace.some(({ place }) => place === null) && (

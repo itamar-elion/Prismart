@@ -10,13 +10,30 @@ import { color, font } from './theme.ts';
 
 type Choose = (choice: Choice | null) => void;
 
-/** Asks once which product a name means. It takes its place in the page and blocks nothing. */
-export function ProductQuestion({ question: { item, options }, onChoose }: { question: Question; onChoose: Choose }) {
+type QuestionProps = { question: Question; open: boolean; onOpen: (open: boolean) => void; onChoose: Choose };
+
+/** Which product a name means. One line, so that the list stays in sight; once opened, it goes on to the next item. */
+export function ProductQuestion({ question: { item, options }, open, onOpen, onChoose }: QuestionProps) {
+  const title = `איזה מוצר הוא "${item.name}" אצלכם?`;
+  if (!open) {
+    return (
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={`${title} לבחירה`} aria-expanded={false} onPress={() => onOpen(true)}
+        style={({ pressed }) => [styles.ask, pressed && { opacity: 0.6 }]}
+      >
+        <Txt numberOfLines={2} style={styles.askText}>{title}</Txt>
+        <Txt style={styles.askAction}>לבחירה</Txt>
+      </Pressable>
+    );
+  }
   return (
     <View style={styles.card}>
-      <Txt accessibilityRole="header" style={styles.title}>{`איזה מוצר הוא "${item.name}" אצלכם?`}</Txt>
+      <Txt accessibilityRole="header" style={styles.title}>{title}</Txt>
       <OptionList options={options} onChoose={onChoose} />
-      <Button label="לא עכשיו" tone="plain" style={styles.later} onPress={() => onChoose(null)} />
+      <View style={styles.answers}>
+        <Button label="לא לשאול על זה" tone="plain" style={styles.later} onPress={() => onChoose(null)} />
+        <Button label="אחר כך" tone="plain" style={styles.later} onPress={() => onOpen(false)} />
+      </View>
     </View>
   );
 }
@@ -93,6 +110,13 @@ export function ProductLine({ products, item, match, onChoose }: LineProps) {
 
 const styles = StyleSheet.create({
   card: { gap: 10, padding: 16, paddingBottom: 6, borderRadius: 18, backgroundColor: color.violetPale },
+  ask: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18,
+    backgroundColor: color.violetPale,
+  },
+  askText: { flex: 1, minWidth: 0 },
+  askAction: { fontFamily: font.label, color: color.violet },
+  answers: { flexDirection: 'row', justifyContent: 'space-between' },
   title: { fontFamily: font.label, fontSize: 18 },
   options: { gap: 8 },
   option: {
