@@ -7,3 +7,8 @@ export function splitQuantity(text: string): { name: string; quantity: number | 
   if (!digits || !rest || NOT_A_COUNT.test(rest)) return { name: text, quantity: null };
   return { name: rest, quantity: Number(digits) };
 }
+
+/** "חלב, ביצים, לחם" is three items. A comma inside a number is part of it: "קוטג׳ 1,5 ק״ג". */
+export function splitItems(text: string): string[] {
+  return text.split(/(?<!\d),|,(?!\d)|\n/).map((part) => part.trim()).filter(Boolean);
+}

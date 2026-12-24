@@ -43,10 +43,12 @@ export function Button({ label, tone = 'full', textStyle, style, disabled, ...pr
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+type ChipProps = { label: string; accessibilityLabel?: string; selected?: boolean; onPress: () => void };
+
+export function Chip({ label, accessibilityLabel = label, selected, onPress }: ChipProps) {
   return (
     <Pressable
-      accessibilityRole="button" aria-selected={!!selected} onPress={onPress} hitSlop={4}
+      accessibilityRole="button" accessibilityLabel={accessibilityLabel} aria-selected={!!selected} onPress={onPress} hitSlop={4}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.dim]}
     >
       <Text style={[styles.chipText, selected && { color: color.card }]}>{label}</Text>
