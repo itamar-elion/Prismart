@@ -21,6 +21,11 @@
     "updates": { "url": "https://u.expo.dev/c6eb9f13-78cf-4219-a6d0-19a322bc766e" },
     "extra": { "eas": { "projectId": "c6eb9f13-78cf-4219-a6d0-19a322bc766e" } },
     "web": { "output": "single", "bundler": "metro" },
-    "plugins": [["expo-localization", { "supportsRTL": true, "forcesRTL": true }], "expo-font", "expo-web-browser"]
+    "plugins": [
+      ["expo-localization", { "supportsRTL": true, "forcesRTL": true, "supportedLocales": { "ios": ["he"] } }],
+      ["expo-splash-screen", { "backgroundColor": "#FEF9E8", "image": "./assets/icon-foreground.png", "imageWidth": 280 }],
+      "expo-font",
+      "expo-web-browser"
+    ]
   }
 }
