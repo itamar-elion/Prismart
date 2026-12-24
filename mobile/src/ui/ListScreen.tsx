@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { category } from '../list/categories.ts';
+import { category, exampleShop, sameName } from '../list/categories.ts';
 import { boughtItems, groups, placeOf, shops as namedShops, unanswered } from '../list/groups.ts';
 import { addItem, buy, editItem, removeItems, restoreItems, setPlace, unbuy, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
@@ -15,21 +15,22 @@ import { PlacePicker } from './PlacePicker.tsx';
 import { Spectrum } from './Spectrum.tsx';
 import { color, font, placeColor } from './theme.ts';
 
-const UNDO_MS = 6000;
+const BAR_MS = 6000;
 
 type Props = { list: ListStore; notice?: string; onMenu?: () => void };
 
 export function ListScreen({ list, notice, onMenu }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<Item[]>([]);
+  const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
+  const [writing, setWriting] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (!removed.length) return;
-    const timer = setTimeout(() => setRemoved([]), UNDO_MS);
+    if (!bar) return;
+    const timer = setTimeout(() => setBar(null), BAR_MS);
     return () => clearTimeout(timer);
-  }, [removed]);
+  }, [bar]);
 
   if (!ready) return <View style={styles.screen} />;
 
@@ -42,15 +43,49 @@ export function ListScreen({ list, notice, onMenu }: Props) {
 
   const remove = (items: Item[]) => {
     list.change((now) => removeItems(now, items, Date.now()));
-    setRemoved(items);
+    setBar({
+      text: items.length === 1 ? `נמחק: ${items[0]!.name}` : `נמחקו ${items.length} מוצרים`,
+      action: 'ביטול',
+      run: () => list.change((now) => restoreItems(now, items, Date.now())),
+    });
     setOpen(null);
+  };
+  const tick = (item: Item) => {
+    setOpen(null);
+    if (item.bought !== null) {
+      setBar(null);
+      list.change((now) => unbuy(now, item, Date.now(), Crypto.randomUUID()));
+      return;
+    }
+    const at = Date.now();
+    list.change((now) => buy(now, item, at));
+    // The row leaves at once and the next one takes its place, so a slip of the finger is easy.
+    setBar({
+      text: `נקנה: ${item.name}`,
+      action: 'ביטול',
+      run: () => list.change((now) => unbuy(now, { ...item, bought: at }, Date.now(), Crypto.randomUUID())),
+    });
+  };
+  const add = (item: Pick<Item, 'name' | 'quantity' | 'category'>) => {
+    const there = shown.items.find((other) => other.bought === null && sameName(other.name, item.name));
+    if (!there) {
+      list.change((now) => addItem(now, Crypto.randomUUID(), Date.now(), item));
+      return true;
+    }
+    // Two people often write the same thing. Whether more is wanted is theirs to say.
+    const quantity = there.quantity + item.quantity;
+    setBar({
+      text: `${there.name} כבר ברשימה`,
+      action: `שינוי ל־${quantity}`,
+      run: () => list.change((now) => editItem(now, there, Date.now(), { quantity })),
+    });
+    return false;
   };
   const row = (item: Item, tint: string) => (
     <ItemRow
       key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops}
       open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)}
-      onTick={() => list.change((now) =>
-        item.bought === null ? buy(now, item, Date.now()) : unbuy(now, item, Date.now(), Crypto.randomUUID()))}
+      onTick={() => tick(item)}
       onEdit={(fields) => list.change((now) => editItem(now, item, Date.now(), fields))}
       onPlace={(place) => list.change((now) => setPlace(now, item.category, place, Date.now()))}
       onRemove={() => remove([item])}
@@ -60,7 +95,7 @@ export function ListScreen({ list, notice, onMenu }: Props) {
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <ScrollView
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 90 }]}
       >
         <View style={styles.header}>
@@ -76,7 +111,7 @@ export function ListScreen({ list, notice, onMenu }: Props) {
         <View style={styles.top}>
           <Composer
             known={shown.items}
-            onAdd={(item) => list.change((now) => addItem(now, Crypto.randomUUID(), Date.now(), item))}
+            onAdd={add} onWriting={setWriting}
           />
         </View>
         <Spectrum
@@ -89,11 +124,12 @@ export function ListScreen({ list, notice, onMenu }: Props) {
               אין חיבור כרגע. השינויים נשמרו בטלפון ויישלחו כשהחיבור יחזור.
             </Txt>
           )}
-          {question && (
+          {/* While the keyboard is up there is little room, and the person is busy writing. */}
+          {question && !writing && (
             <View style={styles.question}>
               <Txt style={styles.questionText}>{`איפה קונים אצלכם ${category(question).name}?`}</Txt>
               <PlacePicker
-                key={question} shops={shops}
+                key={question} shops={shops} example={exampleShop(question)}
                 onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
               />
             </View>
@@ -120,14 +156,14 @@ export function ListScreen({ list, notice, onMenu }: Props) {
         </View>
       </ScrollView>
 
-      {removed.length > 0 && (
+      {bar && (
         <View style={[styles.undo, { bottom: insets.bottom + 16 }]} accessibilityLiveRegion="polite">
           <Txt numberOfLines={1} style={styles.undoText}>
-            {removed.length === 1 ? `נמחק: ${removed[0]!.name}` : `נמחקו ${removed.length} מוצרים`}
+            {bar.text}
           </Txt>
           <Button
-            label="ביטול" tone="plain" textStyle={{ color: '#FFC27A' }}
-            onPress={() => { list.change((now) => restoreItems(now, removed, Date.now())); setRemoved([]); }}
+            label={bar.action} tone="plain" textStyle={{ color: '#FFC27A' }}
+            onPress={() => { bar.run(); setBar(null); }}
           />
         </View>
       )}

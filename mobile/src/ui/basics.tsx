@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PressableProps, StyleProp, TextInputProps, TextProps, TextStyle, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -16,7 +16,9 @@ export function Txt({ style, ...props }: TextProps) {
   return <Text {...props} style={[styles.text, style]} />;
 }
 
-export function Field({ style, ...props }: TextInputProps) {
+export type FieldRef = ComponentRef<typeof TextInput>;
+
+export function Field({ style, ...props }: TextInputProps & { ref?: Ref<FieldRef> }) {
   return (
     <TextInput
       placeholderTextColor={color.muted} cursorColor={color.violet} selectionColor={color.violet}

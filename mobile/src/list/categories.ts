@@ -1,7 +1,7 @@
 export const CATEGORIES = [
-  { key: 'produce', name: 'פירות וירקות', ask: true },
-  { key: 'meat', name: 'בשר ודגים', ask: true },
-  { key: 'bread', name: 'לחם ומאפים', ask: true },
+  { key: 'produce', name: 'פירות וירקות', ask: true, shop: 'הירקן' },
+  { key: 'meat', name: 'בשר ודגים', ask: true, shop: 'הקצב' },
+  { key: 'bread', name: 'לחם ומאפים', ask: true, shop: 'המאפייה' },
   { key: 'dairy', name: 'חלב וביצים', ask: false },
   { key: 'deli', name: 'סלטים ומעדנייה', ask: false },
   { key: 'frozen', name: 'קפואים', ask: false },
@@ -14,6 +14,12 @@ export const CATEGORIES = [
   { key: 'pets', name: 'חיות מחמד', ask: false },
   { key: 'other', name: 'שונות', ask: false },
 ] as const;
+
+/** The kind of shop people go to for it, as an example to write. */
+export function exampleShop(key: string): string | undefined {
+  const found = category(key);
+  return 'shop' in found ? found.shop : undefined;
+}
 
 export type CategoryKey = (typeof CATEGORIES)[number]['key'];
 
@@ -85,6 +91,11 @@ for (const [key, words] of Object.entries(WORDS) as [CategoryKey, string][]) {
     PHRASES.set(parts.join(' '), key);
     longest = Math.max(longest, parts.length);
   }
+}
+
+/** The same words, whatever the spelling marks. */
+export function sameName(a: string, b: string): boolean {
+  return normalize(a).join(' ') === normalize(b).join(' ');
 }
 
 /** Guesses the category from the name. `known` are items already on the list: a choice made there is repeated. */

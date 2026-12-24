@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { guessCategory } from '../src/list/categories.ts';
+import { guessCategory, sameName } from '../src/list/categories.ts';
 
 const EXPECTED: Record<string, string[]> = {
   produce: ['עגבניות', 'עגבניות שרי', 'תפוחי אדמה', '2 מלפפונים', 'פטרוזיליה', 'הבננות', 'בצל ירוק', 'גִּינְגֵ\'ר'],
@@ -29,4 +29,9 @@ test('repeats a category that was chosen for the same name', () => {
   const known = [{ name: 'חומוס', category: 'pantry' }];
   assert.equal(guessCategory(' חומוס ', known), 'pantry');
   assert.equal(guessCategory('חומוס אסלי', known), 'deli');
+});
+
+test('the same name is recognised whatever the marks, and another product is not', () => {
+  assert.ok(sameName("קוטג'", 'קוטג '));
+  assert.ok(!sameName('חלב', 'חלב סויה'));
 });
