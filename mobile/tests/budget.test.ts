@@ -75,8 +75,9 @@ test('the same product for less in another shop, only when receipts say so', () 
   const trips = [trip(on(2026, 12, 1), 6_000, 'receipt', [oil(3_000)], OTHER), trip(on(2026, 12, 20), 8_000, 'receipt', [oil(8_000, { quantity: 2 })])];
   const [only, ...rest] = advice(trips, NOW);
   assert.equal(rest.length, 0);
-  assert.equal(only!.title, 'שמן זית: זול יותר בצמרות התחנה');
-  assert.match(only!.saving!, /^20\.00/);
+  assert.equal(only!.title, 'שמן זית: שילמתם פחות בצמרות התחנה');
+  assert.match(only!.saving!, /20\.00/);
+  assert.match(only!.text, /20\.12.*1\.12.*אולי במבצע/, 'both dates, and that it was once');
   assert.equal(only!.from, 'receipt');
 
   const guessed = [trips[0]!, trip(on(2026, 12, 20), 8_000, 'estimate', [oil(8_000, { quantity: 2, priceFrom: 'estimate' })])];

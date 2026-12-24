@@ -30,3 +30,9 @@ Expo's free plan has a limited number of builds, so nothing is built by itself.
 - **Preview in Expo Go:** at expo.dev, Workflows, Run workflow, `preview.yml`. Only when someone asks for one.
 - **TestFlight:** from `mobile`, `npx eas-cli@latest build --platform ios --profile production --auto-submit`. The first
   time it asks for the Apple Developer sign-in, and makes the signing keys and the app's page at App Store Connect.
+  After that the same can run at expo.dev, Workflows, `testflight.yml`, once the signing and an App Store Connect API key
+  are there (`npx eas-cli@latest credentials --platform ios`) and the app's number from App Store Connect is in
+  `mobile/eas.json`, as `submit.production.ios.ascAppId`.
+- **A fix without a build:** `npx eas-cli@latest update --channel production --environment production` reaches the phones that
+  have the TestFlight version. Only for changes in the code: after a package with native parts was added, an update would
+  break the installed app, and a new build is needed.

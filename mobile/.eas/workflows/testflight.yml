@@ -1,0 +1,26 @@
+# Builds the iPhone app and sends it to TestFlight. It runs only when someone asks for it: on the project's Workflows page
+# at expo.dev, Run workflow, choose this file and the branch. Every run uses up one of the plan's builds, and the signing
+# and the App Store Connect key must already be there (docs/SETUP.md, "Builds and previews").
+name: TestFlight
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ workflow.filename }}
+  cancel_in_progress: false
+
+jobs:
+  build:
+    name: Build for the iPhone
+    type: build
+    params:
+      platform: ios
+      profile: production
+  testflight:
+    name: Send to TestFlight
+    type: testflight
+    needs: [build]
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: production

@@ -43,6 +43,12 @@ function paid(trips: Trip[], now: number): Map<string, (Paid & { place: string }
   return all;
 }
 
+/** With the date, because an old price may not hold any more. */
+function paidAt({ shop, at, unit }: Paid): string {
+  const date = new Date(at);
+  return `${inShop(shop)} ב־${date.getDate()}.${date.getMonth() + 1}: ${exact(unit)} ליחידה`;
+}
+
 type Ranked = Advice & { worth: Agorot };
 
 function fromReceipts(trips: Trip[], now: number): Ranked[] {
@@ -54,9 +60,10 @@ function fromReceipts(trips: Trip[], now: number): Ranked[] {
     const less = elsewhere ? Math.round((last.unit - elsewhere.unit) * last.quantity) : 0;
     if (elsewhere && less >= LEAST) {
       return [{
-        key: `cheaper:${code}`, title: `${last.name}: זול יותר ${inShop(elsewhere.shop)}`, from: 'receipt', worth: less,
-        text: `בפעם האחרונה שילמתם ${exact(last.unit)} ליחידה ${inShop(last.shop)}. ${inShop(elsewhere.shop)} שילמתם ${exact(elsewhere.unit)}.`,
-        saving: `${exact(less)} בכל קנייה`,
+        key: `cheaper:${code}`, title: `${last.name}: שילמתם פחות ${inShop(elsewhere.shop)}`, from: 'receipt', worth: less,
+        text: `${paidAt(last)}. ${paidAt(elsewhere)}${bought.filter(({ place }) => place === elsewhere.place).length > 1 ? '' : ', פעם אחת, ואולי במבצע'}.`,
+        // What was paid once is no promise about the next time.
+        saving: `הפרש של ${exact(less)}`,
       }];
     }
     // Against several earlier prices, so that one bought on sale doesn't make the usual price look like a rise.
@@ -129,8 +136,8 @@ export function cheaperShop({ shop, lines }: { shop: string; lines: Line[] }, pr
   const name = (id: string) => shopName(prices.branches.find((one) => one.id === id)!);
   return {
     key: `shop:${best.id}`, title: `הקניות הקבועות זולות יותר ${inShop(name(best.id))}`, from: 'estimate',
-    text: `${products(best.count)} שאתם קונים שוב ושוב עולים שם היום בערך ${about(best.there)}, לעומת ${about(best.usual)} ${inShop(name(shop))}.`,
-    saving: `בערך ${about(best.usual - best.there)} בכל קנייה כזאת`,
+    text: `${products(best.count)} שאתם קונים שוב ושוב עולים שם בערך ${about(best.there)}, לעומת ${about(best.usual)} ${inShop(name(shop))}.`,
+    saving: `חיסכון של בערך ${about(best.usual - best.there)} לפי מחירי היום`,
   };
 }
 

@@ -3,7 +3,7 @@
 // tick in the same shop. All the prices here are in agorot, and null always means "not known", never zero.
 import type { Agorot } from '@prismart/basket';
 
-/** Where an amount comes from. Only a receipt says what was really paid. */
+/** Where an amount comes from. 'receipt' is what was really paid: a receipt says so, or a person typed it. */
 export type From = 'estimate' | 'receipt';
 
 export type TripShop = {
