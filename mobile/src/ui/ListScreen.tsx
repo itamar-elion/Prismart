@@ -14,6 +14,7 @@ import type { ListStore } from '../list/store.ts';
 import { toMatch } from '../match/products.ts';
 import type { Products } from '../match/products.ts';
 import { useQuestion } from '../match/useProducts.ts';
+import type { Nearby } from '../nearby/useNearby.ts';
 import type { HistoryStore } from '../runout/store.ts';
 import type { Purchase } from '../runout/suggest.ts';
 import { setTrip } from '../settings/settings.ts';
@@ -39,6 +40,7 @@ type Props = {
   /** null: no prices to choose from. */
   products?: Products | null;
   history: HistoryStore | null;
+  nearby: Nearby | null;
   settings?: SettingsStore | null;
   notice?: string;
   onMenu?: () => void;
@@ -47,7 +49,9 @@ type Props = {
   onWhere?: () => void;
 };
 
-export function ListScreen({ list, products = null, history, settings = null, notice, onMenu, onSettings, onWhere }: Props) {
+export function ListScreen({
+  list, products = null, history, nearby, settings = null, notice, onMenu, onSettings, onWhere,
+}: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
@@ -123,7 +127,7 @@ export function ListScreen({ list, products = null, history, settings = null, no
   const matchOf = (item: Item) => (placeOf(shown.places, item.category) === null ? findMatch(shown.matches, item.name) : undefined);
   const row = (item: Item, tint: string) => (
     <ItemRow
-      key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops}
+      key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops} nearby={nearby}
       open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)}
       label={products ? matchOf(item)?.choice?.label : undefined}
       product={products && placeOf(shown.places, item.category) === null && (
@@ -180,7 +184,7 @@ export function ListScreen({ list, products = null, history, settings = null, no
               <View style={styles.question}>
                 <Txt style={styles.questionText}>{`איפה קונים אצלכם ${category(question).name}?`}</Txt>
                 <PlacePicker
-                  key={question} shops={shops} example={exampleShop(question)}
+                  key={question} category={question} shops={shops} nearby={nearby} example={exampleShop(question)}
                   onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
                 />
               </View>
