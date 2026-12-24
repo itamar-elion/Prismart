@@ -80,7 +80,7 @@ function Paid({ total, onSave }: { total: number | null; onSave: (amount: number
       <View style={styles.row}>
         <Field
           value={text} onChangeText={setText} keyboardType="decimal-pad" inputMode="decimal" maxLength={9}
-          placeholder="הסכום מהקבלה, בשקלים" accessibilityLabel="הסכום ששולם, בשקלים" style={styles.field}
+          placeholder="הסכום בקבלה" accessibilityLabel="הסכום ששולם, בשקלים" style={styles.field}
         />
         <Button label={agorot === total ? 'נשמר' : 'שמירה'} disabled={!usable || agorot === total} onPress={() => onSave(agorot)} />
       </View>

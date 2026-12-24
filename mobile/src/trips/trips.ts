@@ -3,6 +3,9 @@
 // tick in the same shop. All the prices here are in agorot, and null always means "not known", never zero.
 import type { Agorot } from '@prismart/basket';
 
+/** Where an amount comes from. Only a receipt says what was really paid. */
+export type From = 'estimate' | 'receipt';
+
 export type TripShop = {
   /** '<chain>:<store id>', for a branch whose prices are known. */
   id: string | null;
@@ -35,7 +38,7 @@ export type TripLine = {
   code: string | null;
   /** For the whole line. */
   price: Agorot | null;
-  priceFrom: 'estimate' | 'receipt';
+  priceFrom: From;
   expected: Expected | null;
 };
 
@@ -46,7 +49,7 @@ export type Trip = {
   finishedAt: number;
   /** An estimate covers only the lines that have a price. What was read or typed from a receipt covers everything. */
   total: Agorot | null;
-  totalFrom: 'estimate' | 'receipt';
+  totalFrom: From;
   /** In the order they were ticked. */
   lines: TripLine[];
 };
@@ -54,7 +57,7 @@ export type Trip = {
 /** A trip that may still be going on. */
 export type AnyTrip = Omit<Trip, 'finishedAt'> & { finishedAt: number | null };
 
-type Total = { amount: Agorot; from: 'estimate' | 'receipt' };
+type Total = { amount: Agorot; from: From };
 type Fields = { shop: TripShop; startedAt: number; finishedAt: number | null; total: Total | null; deleted: boolean };
 type LineValue = Omit<TripLine, 'id'>;
 
@@ -176,6 +179,15 @@ export function goTo(state: TripsState, id: string, shop: TripShop, now: number)
 export const finishTrip = (state: TripsState, id: string, at: number, now = at) => setFields(state, id, { finishedAt: at }, now);
 export const reopenTrip = (state: TripsState, id: string, now: number) => setFields(state, id, { finishedAt: null }, now);
 export const deleteTrip = (state: TripsState, id: string, now: number) => setFields(state, id, { deleted: true }, now);
+
+/** A trip that never was a list, such as cash at the market: only where, when and how much. */
+export function addPaidTrip(state: TripsState, id: string, shop: string, finishedAt: number, amount: Agorot, now: number): TripsState {
+  const name = shop.trim().replace(/\s+/g, ' ').slice(0, 120);
+  if (!name) return state;
+  return setFields(state, id, {
+    shop: { id: null, chain: null, name }, startedAt: finishedAt, finishedAt, total: { amount, from: 'receipt' },
+  }, now);
+}
 
 /** What the person says they paid, or what the receipt says. */
 export const setPaidTotal = (state: TripsState, id: string, amount: Agorot, now: number) =>

@@ -5,12 +5,13 @@ import { shops as namedShops } from '../list/groups.ts';
 import { setPlace, view } from '../list/list.ts';
 import { sources, SUPERMARKET } from '../list/places.ts';
 import type { ListStore } from '../list/store.ts';
+import type { Nearby } from '../nearby/useNearby.ts';
 import { Field, Icon, Txt } from './basics.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
 import { color, placeColor } from './theme.ts';
 
 /** Where each category is bought: the list's own rules, so a change here moves the items there. */
-export function Sources({ list }: { list: ListStore }) {
+export function Sources({ list, nearby }: { list: ListStore; nearby: Nearby | null }) {
   const { state } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function Sources({ list }: { list: ListStore }) {
             {isOpen && (
               <View style={styles.picker}>
                 <PlacePicker
-                  shops={shops} place={place} example={exampleShop(key)}
+                  category={key} shops={shops} nearby={nearby} place={place} example={exampleShop(key)}
                   onChoose={(next) => list.change((now) => setPlace(now, key, next, Date.now()))}
                 />
               </View>

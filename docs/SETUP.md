@@ -14,6 +14,15 @@ The Supabase project is `vthiudykafqempxvtxyl` (Frankfurt). Its address and publ
 
 In Expo Go, sign-in works only through `npx expo start --tunnel`: Supabase does not return to numeric addresses.
 
+## Shops nearby
+
+1. **[Google Cloud](https://console.cloud.google.com):** in a project with a billing account, enable *Places API (New)*. Under
+   its quotas, set *SearchTextRequest per day* to 30, before the key is used.
+2. **Google Cloud, Credentials:** create an API key, and restrict it to *Places API (New)*.
+3. **Supabase, Edge Functions, Secrets:** add the key as `GOOGLE_PLACES_KEY`, and put it nowhere else.
+4. **Supabase, Edge Functions:** deploy a function named `places` from `supabase/functions/places/index.ts`, and leave
+   *Verify JWT* on. The app finds it by itself the next time it opens.
+
 ## Builds and previews
 
 Expo's free plan has a limited number of builds, so nothing is built by itself.

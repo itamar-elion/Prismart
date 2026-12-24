@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { category, exampleShop } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
+import type { Nearby } from '../nearby/useNearby.ts';
 import { Button, Field, Icon, Stepper, Txt } from './basics.tsx';
 import { CategoryChips } from './Composer.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
@@ -13,8 +14,11 @@ type Props = {
   tint: string;
   place: string | null;
   shops: string[];
+  nearby: Nearby | null;
   open: boolean;
-  /** Which product it is, when there are prices to choose from. */
+  /** The product chosen for it, so that whoever shops takes the right one. */
+  label?: string;
+  /** Choosing that product, when there are prices to choose from. */
   product?: ReactNode;
   onToggle: () => void;
   onTick: () => void;
@@ -23,14 +27,14 @@ type Props = {
   onRemove: () => void;
 };
 
-export function ItemRow({ item, tint, place, shops, open, product, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
+export function ItemRow({ item, tint, place, shops, nearby, open, label, product, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
   const bought = item.bought !== null;
   const amount = item.quantity === 1 ? '' : `, כמות ${item.quantity}`;
   return (
     <View>
       <View style={styles.row}>
         <Pressable
-          accessibilityRole="checkbox" aria-checked={bought} accessibilityLabel={item.name + amount}
+          accessibilityRole="checkbox" aria-checked={bought} accessibilityLabel={item.name + amount + (label && label !== item.name ? `, ${label}` : '')}
           onPress={onTick} style={styles.tick}
         >
           <View style={[styles.box, { borderColor: tint }, bought && { backgroundColor: tint }]}>
@@ -41,7 +45,10 @@ export function ItemRow({ item, tint, place, shops, open, product, onToggle, onT
           accessibilityRole="button" accessibilityLabel={`עריכה: ${item.name}`} aria-expanded={open}
           onPress={onToggle} style={styles.name}
         >
-          <Txt style={[styles.nameText, bought && styles.bought]}>{item.name}</Txt>
+          <View style={styles.what}>
+            <Txt style={[styles.nameText, bought && styles.bought]}>{item.name}</Txt>
+            {label && label !== item.name && !bought && !open && <Txt numberOfLines={1} style={styles.label}>{label}</Txt>}
+          </View>
           {item.quantity !== 1 && <Txt style={styles.amount}>{`×${item.quantity}`}</Txt>}
           <Icon name={open ? 'up' : 'down'} tint={color.muted} size={18} />
         </Pressable>
@@ -53,14 +60,41 @@ export function ItemRow({ item, tint, place, shops, open, product, onToggle, onT
             <Stepper value={item.quantity} onChange={(quantity) => onEdit({ quantity })} />
           </View>
           {product}
-          <CategoryChips selected={category(item.category).key} onSelect={(key) => onEdit({ category: key })} />
-          <Txt style={styles.question}>{`איפה קונים ${category(item.category).name}?`}</Txt>
-          <PlacePicker shops={shops} place={place} example={exampleShop(item.category)} onChoose={onPlace} />
-          <Txt style={styles.scope}>הבחירה חלה על כל המוצרים בקטגוריה.</Txt>
+          <Sorting item={item} place={place} shops={shops} nearby={nearby} onEdit={onEdit} onPlace={onPlace} />
           <Button label="מחיקה" tone="plain" textStyle={{ color: color.danger }} style={styles.remove} onPress={onRemove} />
         </View>
       )}
     </View>
+  );
+}
+
+type SortingProps = Pick<Props, 'item' | 'place' | 'shops' | 'nearby' | 'onEdit' | 'onPlace'>;
+
+/** Where the item belongs. It is guessed and rarely changed, so it is one line until someone wants to. */
+function Sorting({ item, place, shops, nearby, onEdit, onPlace }: SortingProps) {
+  const [open, setOpen] = useState(false);
+  const { key, name } = category(item.category);
+  return (
+    <>
+      <View style={styles.line}>
+        <Txt style={styles.sorted}>{`${name} · ${place ?? 'סופר'}`}</Txt>
+        <Button
+          label={open ? 'סגירה' : 'שינוי'} tone="plain" aria-expanded={open} style={styles.change}
+          accessibilityLabel={open ? 'סגירת הקטגוריה והמקום' : 'שינוי הקטגוריה או המקום'} onPress={() => setOpen(!open)}
+        />
+      </View>
+      {open && (
+        <>
+          <CategoryChips selected={key} onSelect={(next) => onEdit({ category: next })} />
+          <Txt style={styles.question}>{`איפה קונים ${name}?`}</Txt>
+          <PlacePicker
+            key={item.category} category={item.category} shops={shops} nearby={nearby} place={place}
+            example={exampleShop(item.category)} onChoose={onPlace}
+          />
+          <Txt style={styles.scope}>הבחירה חלה על כל המוצרים בקטגוריה.</Txt>
+        </>
+      )}
+    </>
   );
 }
 
@@ -81,12 +115,16 @@ const styles = StyleSheet.create({
   tick: { width: 54, alignItems: 'center', justifyContent: 'center' },
   box: { width: 27, height: 27, borderRadius: 14, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingEnd: 14, paddingVertical: 8 },
-  nameText: { flex: 1, fontSize: 18 },
+  what: { flex: 1, minWidth: 0 },
+  nameText: { fontSize: 18 },
+  label: { fontSize: 15, lineHeight: 20, color: color.muted },
   bought: { color: color.muted, textDecorationLine: 'line-through' },
   amount: { fontFamily: font.label, color: color.violet },
   editor: { gap: 12, paddingHorizontal: 14, paddingTop: 4, paddingBottom: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   field: { flex: 1, minWidth: 0 },
+  sorted: { flex: 1, fontSize: 16, lineHeight: 22 },
+  change: { paddingHorizontal: 4 },
   question: { fontFamily: font.label, fontSize: 16 },
   scope: { fontSize: 15, lineHeight: 21, color: color.muted },
   remove: { alignSelf: 'flex-start', paddingHorizontal: 4 },

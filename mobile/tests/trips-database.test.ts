@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { deleteTrip, finishedTrips, finishTrip, goTo, NO_TRIPS, openTrip, putLine, removeLine, setEstimate, setPaidTotal, tripsModel } from '../src/trips/trips.ts';
+import { addPaidTrip, deleteTrip, finishedTrips, finishTrip, goTo, NO_TRIPS, openTrip, putLine, removeLine, setEstimate, setPaidTotal, tripsModel } from '../src/trips/trips.ts';
 import type { Answer, Change, TripLine, TripShop, TripsState } from '../src/trips/trips.ts';
 import { openDatabase } from './database.ts';
 
@@ -44,6 +44,17 @@ test('the server keeps exactly what the phone showed', async () => {
   assert.deepEqual([finishedTrips(paid)[0]!.total, finishedTrips(paid)[0]!.totalFrom], [1050, 'receipt']);
   // Sending everything again, as after an answer that was lost, changes nothing.
   assert.equal((await send(owner, home, [{ kind: 'since', version: paid.version }, ...state.queue])).trips.length, 0);
+});
+
+test('a trip that never was a list is only a place, a time and an amount', async () => {
+  const { owner, home } = await household();
+  const at = Date.now() - 86_400_000;
+  const state = addPaidTrip(NO_TRIPS, crypto.randomUUID(), ' שוק  מחנה יהודה ', at, 14_000, Date.now() - 1000);
+  const [trip] = finishedTrips(await sync(owner, home, state));
+  assert.deepEqual([trip], finishedTrips(state));
+  assert.deepEqual([trip!.shop, trip!.finishedAt, trip!.total, trip!.totalFrom, trip!.lines],
+    [{ id: null, chain: null, name: 'שוק מחנה יהודה' }, at, 14_000, 'receipt', []]);
+  assert.equal(addPaidTrip(NO_TRIPS, 'x', ' ', at, 14_000, at), NO_TRIPS);
 });
 
 test('two people tick in the same trip, and each phone is sent only what is new to it', async () => {

@@ -62,7 +62,7 @@ export function ShopPicker({ snapshot, split, trips, branches, away, last, onCho
         <Txt style={styles.name}>{shop.name}</Txt>
         {details !== '' && <Txt style={styles.hint}>{details}</Txt>}
       </View>
-      <Icon name="next" tint={color.muted} size={18} />
+      <Icon name="forward" tint={color.muted} size={18} />
     </Pressable>
   );
 

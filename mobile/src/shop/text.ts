@@ -6,7 +6,8 @@ const SHEKEL = '\u00a0₪';
 
 /** Every total here is an estimate, so agorot would only pretend to be exact. */
 export const about = (amount: Agorot): string => `${Math.round(amount / 100).toLocaleString('en-US')}${SHEKEL}`;
-export const exact = (amount: Agorot): string => `${(amount / 100).toFixed(2)}${SHEKEL}`;
+export const exact = (amount: Agorot): string => 
+  `${(amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${SHEKEL}`;
 
 const NUMBERS = ['', '', 'שני', 'שלושה', 'ארבעה', 'חמישה', 'שישה', 'שבעה', 'שמונה', 'תשעה', 'עשרה'];
 

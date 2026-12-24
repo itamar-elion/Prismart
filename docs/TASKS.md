@@ -56,21 +56,51 @@ Read the price and promotion files the chains must publish by law, every morning
 When a category is bought at a regular shop and the household has none yet, suggest a few, such as a butcher near home or
 near the supermarket of the coming trip. Decided with the owner:
 
-- Butchers, greengrocers, bakeries, delicatessens and fishmongers, near home and near the supermarket of the trip.
+- Every kind of shop, food or not, near home and near the supermarket of the trip.
 - Ordered by distance and rating, and only places with enough reviews. Parking is left out.
 - Offered once, when there is no regular shop yet; what is chosen becomes the regular one. After that only on request,
   through a button for other places nearby.
-- Kosher is a filter. A place whose status is unknown is not shown when kosher was asked for.
+- Kosher is left out for now, in the settings too: no source says which places are kosher (`docs/PLACES.md`).
 
-The settings already hold what this needs: `kosher` applies to every place with food, and `area` is a neighbourhood or a
-city (`settingsOf` in `mobile/src/settings/settings.ts`). `PlacePicker` is where suggestions will show. For part 4,
-`forBasket` there gives the clubs, cards and least saving.
+The settings hold the `area`, a neighbourhood or a city (`settingsOf` in `mobile/src/settings/settings.ts`). A `kosher`
+choice that was saved stays saved, but is neither shown nor used. For part 4, `forBasket` there gives the clubs, cards and least
+saving.
+
+Built in `mobile/src/nearby` and shown in `PlacePicker`. The shops come from Google Places through the function
+`supabase/functions/places` (`docs/PLACES.md`), and nothing is offered until it is deployed with a key (`docs/SETUP.md`).
+`EXPO_PUBLIC_SAMPLE_PLACES=1` shows invented shops instead. The supermarket of the trip counts only after a split was
+accepted, because nothing else says where the household is going. Not tried on real places yet.
 
 ## 6. What is about to run out
 
 - Guess it from the purchases, and ask in one line above the list: add, or "still have some". Nothing before a third
   purchase. `npm run simulate -w mobile` shows how good the guesses are on made-up households.
 - **Done when** most of a real household's suggestions are accepted for a month.
+
+## 7. Budget and trends
+
+What the finished trips of a month cost, against a budget the household sets, and where it could spend less.
+
+- An amount is from a receipt or an estimate, and the screen always says which. A trip or an item without a price is
+  counted and named, never taken as zero.
+- The month the first trip was recorded in is not an ordinary month, so nothing is compared with it.
+- Suggestions: the regular basket at another branch, at today's prices; a product that receipts show for less elsewhere;
+  a product whose price rose; a category that passed its ordinary month.
+- Built in `mobile/src/budget` and `mobile/src/ui/Budget.tsx`. Tried on made-up trips only. **Done when** a month's total
+  matches the household's receipts, and one suggestion was worth following.
+
+## 8. Shopping
+
+The list is the home screen, and the shopping has its own (`mobile/src/ui/Shopping.tsx`), next to the budget in the bar
+at the bottom.
+
+- Choose the shop, and tick by department. The order of the departments is learned from the last trips at the same shop.
+- The trip ends with the button or with the last tick, and can be opened again. Something can be added at the last minute,
+  also after the end, and what was paid can be typed in.
+- One trip at a time for a household, shared by its phones. A trip that nobody ended is closed by itself.
+- A finished trip (`Trip` in `mobile/src/trips/trips.ts`) keeps what each line was expected to cost and which promotion was
+  counted, so that a receipt can later be compared with it line by line. This is kept for 45 days, and the trip for 400.
+- **Done when** the household did four real trips with it, and the order of the departments fits its usual shop.
 
 ## Later
 
