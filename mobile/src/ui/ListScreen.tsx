@@ -12,14 +12,15 @@ import { Button, Icon, Txt } from './basics.tsx';
 import { Composer } from './Composer.tsx';
 import { ItemRow } from './ItemRow.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
+import { SettingsButton } from './Settings.tsx';
 import { Spectrum } from './Spectrum.tsx';
 import { color, font, placeColor } from './theme.ts';
 
 const BAR_MS = 6000;
 
-type Props = { list: ListStore; notice?: string; onMenu?: () => void };
+type Props = { list: ListStore; notice?: string; onMenu?: () => void; onSettings?: () => void };
 
-export function ListScreen({ list, notice, onMenu }: Props) {
+export function ListScreen({ list, notice, onMenu, onSettings }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
@@ -102,11 +103,14 @@ export function ListScreen({ list, notice, onMenu }: Props) {
         >
           <View style={styles.header}>
             <Txt accessibilityRole="header" style={styles.title}>רשימת הקניות</Txt>
-            {onMenu && (
+            <View style={styles.buttons}>
+              {onSettings && <SettingsButton onPress={onSettings} />}
+              {onMenu && (
               <Pressable accessibilityRole="button" accessibilityLabel="שיתוף וחשבון" onPress={onMenu} style={styles.menu}>
                 <Icon name="people" />
               </Pressable>
-            )}
+              )}
+            </View>
           </View>
           {notice && <Txt style={styles.notice}>{notice}</Txt>}
 
@@ -192,6 +196,7 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: 18 },
   title: { fontFamily: font.title, fontSize: 30, lineHeight: 40 },
+  buttons: { flexDirection: 'row', gap: 8 },
   menu: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: color.violetPale },
   notice: { paddingHorizontal: 18, fontSize: 15, lineHeight: 21, color: color.muted },
   top: { paddingHorizontal: 18, paddingTop: 12 },

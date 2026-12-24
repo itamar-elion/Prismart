@@ -31,6 +31,7 @@ export function PlacePicker({ shops, place, example = 'המעדנייה', onChoo
         ))}
         <Chip label={shops.length ? 'חנות אחרת' : 'בחנות קבועה'} selected={naming} onPress={() => setNaming(!naming)} />
       </View>
+      {/* Suggestions of places nearby belong here, for every place where a shop is chosen. */}
       {naming && (
         <View style={styles.row}>
           <Field
