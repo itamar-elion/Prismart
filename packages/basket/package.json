@@ -1,0 +1,9 @@
+{
+  "name": "@prismart/basket",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": { "typecheck": "tsc --noEmit", "bench": "node tests/bench.ts" },
+  "dependencies": { "@prismart/prices": "*" }
+}
