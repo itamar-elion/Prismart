@@ -21,6 +21,8 @@ import type { Ask } from './shop/useAnswer.ts';
 import { supabase } from './supabase.ts';
 import type { Supabase } from './supabase.ts';
 import type { Reader } from './trips/reader.ts';
+import { ticksInTrip } from './trips/atHome.ts';
+import { PriceTrips } from './trips/PriceTrips.tsx';
 import { receiptReader } from './trips/reader.ts';
 import { correct } from './trips/receipt.ts';
 import { finishedTrips, goTo, openTrip } from './trips/trips.ts';
@@ -57,13 +59,14 @@ function PhoneOnly() {
   const settings = useSettings(null);
   const nearby = useNearby(list, settings, null);
   const trips = useTrips(null);
+  const onTick = useMemo(() => list && trips && settings && ticksInTrip(list, trips, settings), [list, trips, settings]);
   const [screen, setScreen] = useState<Screen>('list');
   const [open, setOpen] = useState(false);
   if (open && list && settings) return <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} />;
   return list && (
     <Screens
       list={list} trips={trips} settings={settings} branches={NO_BRANCHES} ask={null} reader={null} now={screen} onChange={setScreen}
-      home={<ListScreen list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />}
+      home={<ListScreen onTick={onTick} list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />}
     />
   );
 }
@@ -84,23 +87,26 @@ function Screens({ list, trips, settings, branches, ask, reader, home, now, onCh
   const shopping = shown !== null && openTrip(shown.state) !== null;
   const finished = useMemo(() => (shown ? finishedTrips(shown.state) : []), [shown]);
   return (
-    <Tabs
-      tabs={[
-        { key: 'list', label: 'הרשימה', icon: 'list' },
-        { key: 'shopping', label: 'קנייה', icon: 'cart', mark: shopping },
-        { key: 'budget', label: 'תקציב', icon: 'wallet' },
-      ]}
-      now={now} onChange={(key) => { setSummary(null); onChange(key); }}
-    >
-      {now === 'shopping' && trips && settings
-        ? (
-          <ShoppingScreen
-            list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader}
-            summary={summary} onSummary={setSummary} onDone={() => onChange('list')}
-          />
-        )
-        : now === 'budget' && settings ? <BudgetScreen trips={finished} settings={settings} ask={ask} change={trips?.change ?? null} /> : home}
-    </Tabs>
+    <>
+      {trips && settings && ask && <PriceTrips list={list} trips={trips} settings={settings} ask={ask} />}
+      <Tabs
+        tabs={[
+          { key: 'list', label: 'הרשימה', icon: 'list' },
+          { key: 'shopping', label: 'קנייה', icon: 'cart', mark: shopping },
+          { key: 'budget', label: 'תקציב', icon: 'wallet' },
+        ]}
+        now={now} onChange={(key) => { setSummary(null); onChange(key); }}
+      >
+        {now === 'shopping' && trips && settings
+          ? (
+            <ShoppingScreen
+              list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader}
+              summary={summary} onSummary={setSummary} onDone={() => onChange('list')}
+            />
+          )
+          : now === 'budget' && settings ? <BudgetScreen trips={finished} settings={settings} ask={ask} change={trips?.change ?? null} /> : home}
+      </Tabs>
+    </>
   );
 }
 
@@ -146,6 +152,7 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
   const products = useProducts(supabase);
   const history = useHistory(list, { supabase, user, home });
   const trips = useTrips({ supabase, user, home });
+  const onTick = useMemo(() => list && trips && settings && ticksInTrip(list, trips, settings), [list, trips, settings]);
   const branches = useBranches(supabase);
   const [menu, setMenu] = useState(false);
   const [screen, setScreen] = useState<Screen>('list');
@@ -168,6 +175,7 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
           ? (
             <WhereScreen
               list={list} settings={settings} products={products} ask={ask} onClose={() => setWhere(false)}
+              going={() => (trips && openTrip(trips.get().state)?.shop) ?? null}
               onShop={trips && ((shop) => {
                 trips.change((now) => goTo(now, Crypto.randomUUID(), shop, Date.now()));
                 setWhere(false);
@@ -181,7 +189,7 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
               home={(
                 <ListScreen
                   list={list} products={products} history={history} nearby={nearby} settings={settings}
-                  onSettings={() => setOpen(true)} onMenu={() => setMenu(true)} onWhere={() => setWhere(true)}
+                  onTick={onTick} onSettings={() => setOpen(true)} onMenu={() => setMenu(true)} onWhere={() => setWhere(true)}
                 />
               )}
             />

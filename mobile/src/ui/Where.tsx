@@ -30,10 +30,12 @@ type Props = {
   list: ListStore; settings: SettingsStore; products: Products; ask: Ask; onClose: () => void;
   /** Starts shopping there. */
   onShop: ((shop: TripShop) => void) | null;
+  /** The shop of the trip that is going on. */
+  going: () => TripShop | null;
 };
 
 /** One answer first; everything it rests on is below it. */
-export function WhereScreen({ list, settings, products, ask, onClose, onShop }: Props) {
+export function WhereScreen({ list, settings, products, ask, onClose, onShop, going }: Props) {
   const { state } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const own = settingsOf(useSyncExternalStore(settings.subscribe, settings.get, settings.get).state);
   const [ignored, setIgnored] = useState<string | null>(null);
@@ -81,10 +83,7 @@ export function WhereScreen({ list, settings, products, ask, onClose, onShop }: 
             {`${best.shop.address ? `${best.shop.address}. ` : ''}זו הערכה, לפי מחירים ${age(best.shop.asOf, shown.now)}.`}
           </Txt>
           {onShop && (
-            <Button
-              label="לקנות כאן" style={styles.go}
-              onPress={() => onShop({ id: best.shop.id, chain: best.shop.chain, name: shopName(best.shop) })}
-            />
+            <ShopHere key={best.shop.id} going={going} shop={{ id: best.shop.id, chain: best.shop.chain, name: shopName(best.shop) }} onShop={onShop} />
           )}
           <NotThere key={best.shop.id} shop={best.shop} onHide={hide} />
         </View>
@@ -161,6 +160,24 @@ function whyNone({ compared, old }: Answer, lines: number, now: string): string 
 
 function Uncounted({ count }: { count: number }) {
   return count > 0 ? <Txt style={styles.warning}>{`לא כולל ${countOf(count)} בלי מחיר. הפירוט למטה.`}</Txt> : null;
+}
+
+/** A household has one trip at a time, so someone may be in the middle of it in another shop. */
+function ShopHere({ going, shop, onShop }: { going: () => TripShop | null; shop: TripShop; onShop: (shop: TripShop) => void }) {
+  const [other, setOther] = useState<TripShop | null>(null);
+  const press = () => {
+    const now = going();
+    if (now && now.id !== shop.id) setOther(now);
+    else onShop(shop);
+  };
+  if (!other) return <Button label="לקנות כאן" style={styles.go} onPress={press} />;
+  return (
+    <>
+      <Txt accessibilityLiveRegion="polite">{`יש כבר קנייה פתוחה ${inShop(other.name)}, ואולי מישהו נמצא שם עכשיו. להעביר אותה לכאן?`}</Txt>
+      <Button label="להעביר לכאן" style={styles.go} onPress={() => onShop(shop)} />
+      <Button label="להשאיר שם" tone="plain" onPress={() => setOther(null)} />
+    </>
+  );
 }
 
 /** The cheapest branch is useless when it is across town, so it takes two taps to never see it again. */

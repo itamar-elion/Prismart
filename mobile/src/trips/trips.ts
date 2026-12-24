@@ -230,6 +230,16 @@ export function setEstimate(state: TripsState, id: string, estimate: Estimate, n
   return trip.total === total ? next : setFields(next, id, { total: total === null ? null : { amount: total, from: 'estimate' } }, now);
 }
 
+/** After this the prices say little about the day of the trip. */
+const PRICE_MS = 3 * DAY;
+
+/** Whether an ended trip still has to be priced: it ended without reception, or something was added to it later. */
+export function needsPrices({ shop, finishedAt, lines }: Trip, now: number): boolean {
+  if (shop.id === null || now - finishedAt > PRICE_MS) return false;
+  const open = lines.filter(({ code, priceFrom }) => code === null && priceFrom === 'estimate');
+  return open.length > 0 && (open.length === lines.length || open.some(({ tickedAt }) => tickedAt > finishedAt));
+}
+
 /** The database returns the keys of an object in an order of its own. */
 const inOrder = ({ product, byWeight, amount, unit, regular, price, promo }: Expected) =>
   [product, byWeight, amount, unit, regular, price, promo?.id, promo?.text];

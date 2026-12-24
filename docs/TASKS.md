@@ -116,6 +116,8 @@ at the bottom.
 - Choose the shop, and tick by department. The order of the departments is learned from the last trips at the same shop.
 - The trip ends with the button or with the last tick, and can be opened again. Something can be added at the last minute,
   also after the end, and what was paid can be typed in.
+- During a trip, a tick on the list counts in it too, unless that item is bought elsewhere.
+- A trip that ended before its prices arrived is priced later, for up to three days (`PriceTrips`).
 - One trip at a time for a household, shared by its phones. A trip that nobody ended is closed by itself.
 - A finished trip (`Trip` in `mobile/src/trips/trips.ts`) keeps what each line was expected to cost and which promotion was
   counted, so that a receipt can later be compared with it line by line. This is kept for 45 days, and the trip for 400.

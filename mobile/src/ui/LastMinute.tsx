@@ -1,26 +1,27 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { guessCategory } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
-import { splitQuantity } from '../list/quantity.ts';
+import { splitItems, splitQuantity } from '../list/quantity.ts';
 import { Field, Icon } from './basics.tsx';
 import { color } from './theme.ts';
 
-type Props = { known: Item[]; onAdd: (item: Pick<Item, 'name' | 'quantity' | 'category'>) => void };
+/** What is written is held outside, so that it is not lost when the trip ends while someone writes. */
+export type Draft = { text: string; onText: (text: string) => void };
+type Props = Draft & { known: Item[]; onAdd: (item: Pick<Item, 'name' | 'quantity' | 'category'>) => void };
 
 /** For what was taken without being on the list. It goes in as already bought. */
-export function LastMinute({ known, onAdd }: Props) {
-  const [text, setText] = useState('');
+export function LastMinute({ known, text, onText, onAdd }: Props) {
   const add = () => {
-    const { name, quantity } = splitQuantity(text);
-    if (!name.trim()) return;
-    onAdd({ name: name.trim(), quantity: quantity ?? 1, category: guessCategory(name, known) });
-    setText('');
+    for (const part of splitItems(text)) {
+      const { name, quantity } = splitQuantity(part);
+      if (name.trim()) onAdd({ name: name.trim(), quantity: quantity ?? 1, category: guessCategory(name, known) });
+    }
+    onText('');
   };
   return (
     <View style={styles.row}>
       <Field
-        value={text} onChangeText={setText} onSubmitEditing={add} submitBehavior="submit" returnKeyType="done" maxLength={200}
+        value={text} onChangeText={onText} onSubmitEditing={add} submitBehavior="submit" returnKeyType="done" maxLength={200}
         placeholder="לקחתם עוד משהו?" accessibilityLabel="מוצר של הרגע האחרון" style={styles.field}
       />
       <Pressable

@@ -41,7 +41,13 @@ export function applyReading(state: TripsState, id: string, reading: Reading, ma
   }
 
   let next = state;
-  for (const [item, read] of found) next = putLine(next, id, paidLine(sent[item - 1]!, read, matches), now);
+  for (const [item, read] of found) {
+    const before = sent[item - 1]!;
+    const line = paidLine(before, read, matches);
+    // The same receipt again doesn't ask again what was already answered.
+    const answered = line.gap !== null && before.gap !== null && before.priceFrom === 'receipt' && before.price === line.price;
+    next = putLine(next, id, answered ? before : line, now);
+  }
   extras.forEach(({ name, barcode, quantity, paid }, i) => {
     next = putLine(next, id, {
       id: extraId(id, i), name: name.trim().slice(0, 200) || 'מוצר מהקבלה', quantity: usable(quantity), category: guessCategory(name),
