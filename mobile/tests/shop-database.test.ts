@@ -7,7 +7,7 @@ import type { Choice as Product } from '@prismart/match';
 import { groups } from '../src/list/groups.ts';
 import { addItem, EMPTY, setMatch, setPlace, view } from '../src/list/list.ts';
 import type { ListState, Snapshot } from '../src/list/list.ts';
-import { hidePlace, NOTHING_SET, putBenefit, setTrip, settingsOf } from '../src/settings/settings.ts';
+import { hidePlace, NOTHING_SET, putBenefit, setClub, setTrip, settingsOf } from '../src/settings/settings.ts';
 import type { Choice } from '../src/settings/settings.ts';
 import { answerFor, linesOf } from '../src/shop/answer.ts';
 import { wantedFor } from '../src/shop/prices.ts';
@@ -43,7 +43,7 @@ before(async () => {
   today = await dayBefore(0);
   await save('shufersal', '1', { [MILK]: 6, [OTHER_MILK]: 5.5, [RICE]: 9, [COFFEE]: 30, [OIL]: 40, [SHAMPOO]: 10, '71': 6, '555': 1 }, [
     promo('two', [OTHER_MILK, '7290009999999'], { kind: 'price', qty: 2, total: 10 }),
-    promo('club', [COFFEE], { kind: 'price', qty: 1, total: 1 }, { clubs: ['מועדון'] }),
+    promo('club', [COFFEE], { kind: 'price', qty: 1, total: 1 }, { clubs: ['2 - מועדון אשראי של הקמעונאי'] }),
     promo('unsaid', [COFFEE], { kind: 'price', qty: 1, total: 1 }, { clubs: ['?'] }),
     promo('over', [COFFEE], { kind: 'price', qty: 1, total: 1 }, { ends: '2020-01-01T00:00' }),
     promo('later', [COFFEE], { kind: 'price', qty: 1, total: 1 }, { starts: '2098-01-01T00:00' }),
@@ -113,6 +113,10 @@ describe('from the list to the answer', () => {
 
   test('the settings of the household change it', async () => {
     const { lines, prices } = await household();
+    // With the chain's card coffee is 1 and not 30.
+    const card = answerFor(lines, prices, settingsOf(setClub(NOTHING_SET, 'shufersal-card', true, 1)));
+    assert.equal(card.best!.basket.finalTotal, 79_00);
+
     // 10% off a purchase of 100 or more: 97.20 in one stop. After a split 59 is left, without the discount, and only 15.70 is saved.
     const off = putBenefit(NOTHING_SET, { id: crypto.randomUUID(), chain: 'shufersal', off: { percent: 10 }, cap: null, min: 100, shownOn: 'receipt' }, 1);
     const discounted = answerFor(lines, prices, settingsOf(off));
@@ -146,7 +150,7 @@ describe('prices_for', () => {
   const ask = (user: string | null, wanted: unknown) => on.call<Prices>(user, 'prices_for', wanted);
 
   test('sends only what was asked about, and names an old branch without its prices', async () => {
-    const { branches, products, promos } = await ask(await on.person(), { barcodes: [OTHER_MILK, COFFEE, '000'], codes: { shufersal: ['71'], nobody: ['1'] } });
+    const { branches, products, promos, clubPromos } = await ask(await on.person(), { barcodes: [OTHER_MILK, COFFEE, '000'], codes: { shufersal: ['71'], nobody: ['1'] } });
     assert.deepEqual(products.map(({ code, barcode, weighted }) => [code, barcode, weighted]), [['71', null, true], [OTHER_MILK, OTHER_MILK, false], [COFFEE, COFFEE, false]].sort((a, b) => (a[0]! < b[0]! ? -1 : 1)));
     const prices = Object.fromEntries(branches.map((branch) => [branch.id, Object.fromEntries(products.map(({ code }, i) => [code, branch.prices[i]]))]));
     assert.deepEqual(prices['shufersal:1'], { 71: 6, [OTHER_MILK]: 5.5, [COFFEE]: 30 });
@@ -155,6 +159,8 @@ describe('prices_for', () => {
     assert.deepEqual([old.fresh, old.prices], [false, []]);
     // Only the promotion that holds today and is for everyone, and of its products only the listed one.
     assert.deepEqual(promos.map(({ id, branches: where, products: covered }) => [id, where, covered.map((i) => products[i]!.code)]), [['two', ['shufersal:1'], [OTHER_MILK]]]);
+    // Apart from them, so that nobody takes it for everyone's.
+    assert.deepEqual(clubPromos!.map(({ id, clubs, branches: where }) => [id, clubs, where]), [['club', ['2 - מועדון אשראי של הקמעונאי'], ['shufersal:1']]]);
   });
 
   test('prices are as old as the file they came from, or as the last reading when its name has no date', async () => {

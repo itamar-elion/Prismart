@@ -1,6 +1,7 @@
 // What a household set for itself. Like the list, it is what the server last said, and the changes it has not confirmed
 // yet. Every choice is kept by itself with its time, so two phones that change different things don't undo each other.
 import type { Benefit, Household } from '@prismart/basket';
+import { CLUBS } from '../shop/clubs.ts';
 
 export type Kosher = 'any' | 'kosher' | 'mehadrin';
 
@@ -26,7 +27,8 @@ export type Values = {
   budget: number;
 };
 
-export type Settings = Values & { benefits: OwnBenefit[]; away: Away[]; trip: Trip | null };
+/** `clubs` are ids in shop/clubs.ts. */
+export type Settings = Values & { benefits: OwnBenefit[]; away: Away[]; clubs: string[]; trip: Trip | null };
 
 /** `value: null` is something that was taken back: a benefit, a hidden place, a split. */
 export type Choice = { key: string; value: unknown; at: number };
@@ -39,6 +41,7 @@ export const MAX_BUDGET = 100_000;
 const MAX_SENT = 200;
 const BENEFIT = 'benefit:';
 const AWAY = 'away:';
+const CLUB = 'club:';
 const TRIP = 'trip';
 
 /** For whoever never allows a second stop. Not Infinity, which JSON turns into null. */
@@ -88,6 +91,7 @@ export function settingsOf(state: SettingsState): Settings {
     kosher: read('kosher'), secondStop: read('secondStop'), leastSaving: read('leastSaving'), area: read('area'), budget: read('budget'),
     benefits: [...all.values()].flatMap(toBenefit).sort((a, b) => a.chain.localeCompare(b.chain) || a.id.localeCompare(b.id)),
     away: [...all.values()].flatMap(toAway).sort((a, b) => a.name.localeCompare(b.name, 'he') || a.id.localeCompare(b.id)),
+    clubs: CLUBS.map(({ id }) => id).filter((id) => all.get(CLUB + id)?.value === true),
     trip: toTrip(all.get(TRIP)?.value),
   };
 }
@@ -125,16 +129,21 @@ export function isAway(away: Away[], { id, chain }: { id: string; chain: string 
   return away.some((place) => place.id === id || place.id === chain);
 }
 
+/** Whether the household is in a club, or has a chain's card. */
+export function setClub(state: SettingsState, id: string, has: boolean, now: number): SettingsState {
+  return push(state, CLUB + id, has, now);
+}
+
 /** Accepts a split for the whole household, or takes it back. */
 export function setTrip(state: SettingsState, trip: Trip | null, now: number): SettingsState {
   return push(state, TRIP, trip, now);
 }
 
 /** What packages/basket needs. What a monthly cap already gave is not known yet, so the whole of it counts as left. */
-export function forBasket({ benefits, secondStop, leastSaving }: Settings): { household: Household; threshold: number } {
+export function forBasket({ benefits, clubs, secondStop, leastSaving }: Settings): { household: Household; threshold: number } {
   return {
     household: {
-      clubs: [],
+      clubs: CLUBS.filter(({ id }) => clubs.includes(id)).map(({ id, chain }) => ({ chain, club: id })),
       benefits: benefits.map(({ cap, min, ...benefit }) => ({
         ...benefit, ...(cap !== null && { monthlyCap: { amount: cap, used: 0 } }), ...(min !== null && { minPurchase: min }),
       })),

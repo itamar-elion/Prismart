@@ -5,14 +5,14 @@ import { sources } from '../src/list/places.ts';
 import { openStore } from '../src/list/store.ts';
 import { benefitOf, draftOf } from '../src/settings/benefits.ts';
 import {
-  carrySettings, choose, forBasket, hidePlace, isAway, NOTHING_SET, putBenefit, removeBenefit, settingsModel, settingsOf, showPlace,
+  carrySettings, choose, forBasket, hidePlace, isAway, NOTHING_SET, putBenefit, removeBenefit, setClub, settingsModel, settingsOf, showPlace,
 } from '../src/settings/settings.ts';
 import type { Choice, OwnBenefit, SettingsState } from '../src/settings/settings.ts';
 
 const card: OwnBenefit = { id: 'a', chain: 'shufersal', off: { percent: 7 }, cap: null, min: null, shownOn: 'card' };
 
 test('whoever never opened the settings gets the defaults', () => {
-  assert.deepEqual(settingsOf(NOTHING_SET), { kosher: 'any', secondStop: true, leastSaving: 20, area: '', budget: 0, benefits: [], away: [], trip: null });
+  assert.deepEqual(settingsOf(NOTHING_SET), { kosher: 'any', secondStop: true, leastSaving: 20, area: '', budget: 0, benefits: [], away: [], clubs: [], trip: null });
   assert.deepEqual(forBasket(settingsOf(NOTHING_SET)), { household: { clubs: [], benefits: [] }, threshold: 20 });
 });
 
@@ -45,9 +45,11 @@ test('the settings become what packages/basket needs', () => {
   let state = putBenefit(NOTHING_SET, card, 1);
   state = putBenefit(state, { id: 'b', chain: 'tivtaam', off: { amount: 15 }, cap: 60, min: 200, shownOn: 'receipt' }, 1);
   state = choose(state, 'leastSaving', 35, 1);
+  state = setClub(setClub(state, 'carrefour-app', true, 1), 'shufersal-card', true, 1);
+  state = setClub(state, 'a-later-version', true, 1);
   assert.deepEqual(forBasket(settingsOf(state)), {
     household: {
-      clubs: [],
+      clubs: [{ chain: 'shufersal', club: 'shufersal-card' }, { chain: 'carrefour', club: 'carrefour-app' }],
       benefits: [
         { id: 'a', chain: 'shufersal', off: { percent: 7 }, shownOn: 'card' },
         { id: 'b', chain: 'tivtaam', off: { amount: 15 }, shownOn: 'receipt', monthlyCap: { amount: 60, used: 0 }, minPurchase: 200 },

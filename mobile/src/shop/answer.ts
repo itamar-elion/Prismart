@@ -35,10 +35,10 @@ export function linesOf({ items, places, matches }: Snapshot): Lines {
 }
 
 /** The names behind the codes of a basket. */
-function pricedLines({ branchId, lines }: Basket, { branches, products, promos }: Prices): Priced[] {
+function pricedLines({ branchId, lines }: Basket, { branches, products, promos, clubPromos = [] }: Prices): Priced[] {
   const prices = branches.find(({ id }) => id === branchId)!.prices;
   const sold = new Map(products.flatMap((product, i) => (prices[i] == null ? [] : [[product.code, product] as const])));
-  const running = new Map(promos.flatMap((promo) => (promo.branches.includes(branchId) ? [[promo.id, promo.description] as const] : [])));
+  const running = new Map([...promos, ...clubPromos].flatMap((promo) => (promo.branches.includes(branchId) ? [[promo.id, promo.description] as const] : [])));
   return lines.map(({ lineId, code, amount, regular, price, promoId }) => ({
     id: lineId, product: sold.get(code)?.name ?? '', byWeight: sold.get(code)?.weighted ?? false, amount, regular, price,
     promo: promoId === null ? null : running.get(promoId) ?? '',

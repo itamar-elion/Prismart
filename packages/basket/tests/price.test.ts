@@ -90,6 +90,29 @@ test('different products complete one promotion together, unless one does better
   assert.equal(basket.shelfTotal, 1800);
 });
 
+test('a promotion with a limit covers no more than that, and the rest pays the regular price', () => {
+  const single: Offer = { kind: 'price', qty: 1, total: 4, times: 2 };
+  assert.equal(total(5, 10, single), 3800);
+  assert.equal(total(2, 10, single), 800);
+  assert.equal(total(5, 10, { kind: 'price', qty: 2, total: 15, times: 1 }), 4500);
+  assert.equal(total(4, 10, { kind: 'more', qty: 1, get: 1, percent: 100, times: 1 }), 3000);
+  assert.equal(total(3, 10, { kind: 'percent', percent: 50, times: 1 }), 2500);
+});
+
+test('products of one promotion share its limit', () => {
+  const both = (offer: Offer, rest: Promo[] = []) =>
+    priceBasket(branch('a', [item(1, 10), item(2, 9)], [promo('p', [1, 2], offer), ...rest]), [line('x', 2, [1]), line('y', 2, [2])], NOBODY, NOW).shelfTotal;
+  assert.equal(both({ kind: 'price', qty: 1, total: 4, times: 2 }), 800 + 1800);
+  assert.equal(both({ kind: 'percent', percent: 50, times: 3 }), 1000 + 450 + 900);
+  // The second product does better with its own promotion, and leaves the limit to the first.
+  assert.equal(both({ kind: 'price', qty: 1, total: 4, times: 2 }, [promo('q', [2], { kind: 'price', qty: 1, total: 5 })]), 800 + 1000);
+});
+
+test('by weight, a promotion with a limit is not counted: the limit is not said in kilograms', () => {
+  const shop = branch('a', [item(1, 10, { weighted: true })], [promo('p', [1], { kind: 'percent', percent: 50, times: 2 })]);
+  assert.equal(priceBasket(shop, [line('x', 1, [1], { byWeight: true })], NOBODY, NOW).shelfTotal, 1000);
+});
+
 test('across products, the cheapest of each set is the free one', () => {
   const shop = branch('a', [item(1, 10), item(2, 6)], [promo('p', [1, 2], { kind: 'more', qty: 1, get: 1, percent: 100 })]);
   assert.deepEqual(priceBasket(shop, [line('x', 1, [1]), line('y', 1, [2])], NOBODY, NOW).lines.map((l) => l.price), [1000, 0]);
@@ -137,8 +160,10 @@ test('impossible input is refused', () => {
 test('the quick ways to total a deal agree with the full one', () => {
   const r = random(1);
   for (let i = 0; i < 2000; i++) {
-    const deal = toDeal(promo('p', [1], r.chance(0.5) ? { kind: 'price', qty: r.int(1, 4), total: r.int(5, 60) }
-      : { kind: 'more', qty: r.int(1, 3), get: r.int(1, 2), percent: r.pick([33.33, 50, 100]) }));
+    const limit = r.chance(0.4) ? { times: r.int(1, 3) } : {};
+    const deal = toDeal(promo('p', [1], r.chance(0.4) ? { kind: 'price', qty: r.int(1, 4), total: r.int(5, 60), ...limit }
+      : r.chance(0.7) ? { kind: 'more', qty: r.int(1, 3), get: r.int(1, 2), percent: r.pick([33.33, 50, 100]), ...limit }
+      : { kind: 'percent', percent: r.pick([10, 33.33]), times: r.int(1, 4) }));
     const runs = Array.from({ length: r.int(1, 5) }, () => ({ price: r.int(100, 3000), units: r.int(1, 4) })).sort((a, b) => b.price - a.price);
     assert.equal(totalTogether(deal, runs.map((x) => x.price), runs.map((x) => x.units), runs.map(() => 0), 0), applyDeal(deal, runs).total);
     const [{ price, units }] = runs as [typeof runs[0]];

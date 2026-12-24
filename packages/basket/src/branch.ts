@@ -2,7 +2,7 @@
 // which lines are bought there worked out ahead. The split search prices thousands of baskets, so this is what keeps
 // it fast: a line's price depends only on the lines it can share a promotion with (its group).
 import { benefitAmounts, benefitsAt, type CompiledBenefit } from './benefits.ts';
-import { applyAlone, applyDeal, before, takesSeveral, toDeal, totalTogether, usable, type Deal } from './deals.ts';
+import { applyAlone, applyDeal, before, isShared, toDeal, totalTogether, usable, type Deal } from './deals.ts';
 import { allocate, byWeight, share, toAgorot, type Agorot } from './money.ts';
 import type { BranchOffer, Household, Line, MissingLine } from './types.ts';
 
@@ -49,8 +49,9 @@ export function readShelves(branches: BranchOffer[], lines: Line[], household: H
         const product = found.get(code);
         if (!product) continue;
         deal ??= toDeal(promo);
-        // The files leave out deals by weight, so only a percentage can be meant for a product sold by weight.
-        if (!product.byWeight || deal.offer.kind === 'percent') product.deals.push(deal);
+        // The files leave out deals by weight, so only a percentage can be meant for a product sold by weight. Nor
+        // do they say whether a limit on it is in kilograms.
+        if (!product.byWeight || (deal.offer.kind === 'percent' && deal.limit === Infinity)) product.deals.push(deal);
       }
     }
     for (const product of found.values()) product.deals.sort((a, b) => before(a.id, b.id));
@@ -86,12 +87,12 @@ export type Branch = { shelf: Shelf; amounts: number[]; levels: Level[] };
 
 type Own = { cost: Agorot; deal: Deal | null; times: number };
 
-/** One product by itself, with its best promotion among those open at this level. */
-function best(product: Product, amount: number, from: Agorot): Own {
+/** One product by itself, with its best promotion among those open at this level, but for those in `without`. */
+function best(product: Product, amount: number, from: Agorot, without: readonly Deal[] = []): Own {
   const regular = product.byWeight ? byWeight(product.price, amount) : product.price * amount;
   let own: Own = { cost: regular, deal: null, times: 0 };
   for (const deal of product.deals) {
-    if (deal.minBasket > from) continue;
+    if (deal.minBasket > from || without.includes(deal)) continue;
     const result = !product.byWeight ? applyAlone(deal, product.price, amount)
       : deal.offer.kind === 'percent' ? { total: regular - share(regular, deal.offer.off), times: 1 } : null;
     if (result && result.total < own.cost) own = { cost: result.total, deal, times: result.times };
@@ -123,7 +124,7 @@ function buildLevel(shelf: Shelf, amounts: number[], from: Agorot, lower: Level 
     return chosen;
   });
 
-  // Join the lines of each product, then the products of each promotion that takes several.
+  // Join the lines of each product, then the products of each promotion that they complete together or share the limit of.
   const parent = product.map((_, line) => line);
   const root = (line: number): number => (parent[line] === line ? line : (parent[line] = root(parent[line]!)));
   const firstOf = new Map<Product, number>();
@@ -134,7 +135,7 @@ function buildLevel(shelf: Shelf, amounts: number[], from: Agorot, lower: Level 
     if (first !== undefined) { parent[root(line)] = root(first); return; }
     firstOf.set(p, line);
     for (const deal of p.deals) {
-      if (deal.minBasket <= from && takesSeveral(deal)) takers.set(deal, [...(takers.get(deal) ?? []), line]);
+      if (deal.minBasket <= from && isShared(deal)) takers.set(deal, [...(takers.get(deal) ?? []), line]);
     }
   });
   const pools = [...takers].filter(([, lines]) => lines.length > 1);
@@ -267,9 +268,11 @@ export function priceLines(branch: Branch, level: Level, pools: Deal[], lines: n
     if (same) same.push(line);
     else byProduct.set(product, [line]);
   }
+  // Two products can't each use up the same limit, so such a promotion is only given out in `shareDeals`.
+  const limited = pools.filter((deal) => deal.limit < Infinity && [...byProduct.keys()].filter((product) => product.deals.includes(deal)).length > 1);
   const entries = [...byProduct].map(([product, own]) => {
     const amount = own.reduce((sum, line) => sum + branch.amounts[line]!, 0);
-    return { product, lines: own, amount, ...best(product, amount, level.from) };
+    return { product, lines: own, amount, ...best(product, amount, level.from, limited) };
   }).sort((a, b) => b.product.price - a.product.price || before(a.product.code, b.product.code));
 
   if (pools.length && entries.length > 1) shareDeals(entries, pools);

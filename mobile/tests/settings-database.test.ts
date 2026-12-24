@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { choose, hidePlace, NOTHING_SET, putBenefit, removeBenefit, setTrip, settingsModel, settingsOf, showPlace } from '../src/settings/settings.ts';
+import { choose, hidePlace, NOTHING_SET, putBenefit, removeBenefit, setClub, setTrip, settingsModel, settingsOf, showPlace } from '../src/settings/settings.ts';
 import type { Choice, OwnBenefit } from '../src/settings/settings.ts';
 import { openDatabase } from './database.ts';
 
@@ -27,6 +27,7 @@ test('the server keeps exactly what the phone showed, and sending twice changes 
   state = choose(state, 'budget', 2400, 1000);
   state = putBenefit(state, benefit({ off: { percent: 7.25 } }), 1000);
   state = putBenefit(state, benefit({ off: { amount: 15 }, cap: 60, min: 150.5, shownOn: 'receipt' }), 1000);
+  state = setClub(setClub(state, 'shufersal-card', true, 1000), 'carrefour-app', false, 1000);
   state = hidePlace(state, { id: 'keshet', name: 'קשת טעמים' }, 1000);
   state = hidePlace(state, { id: 'keshet:12', name: 'סניף' }, 1000);
   state = showPlace(state, 'keshet:12', 1000);
