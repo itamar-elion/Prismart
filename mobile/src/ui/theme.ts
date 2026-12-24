@@ -22,6 +22,9 @@ export const font = {
 /** The second stop of a split, beside the violet of the first. */
 export const SECOND = '#1D6FB8';
 
+/** An amount that no receipt says, beside the violet of one that does. */
+export const ESTIMATE = '#A093EC';
+
 // The logo's orange is too light for a ring on white.
 const SHOP_COLORS = [color.leaf, '#D9730F', color.tomato, '#1F8F9C', '#B8478F'];
 

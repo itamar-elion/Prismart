@@ -76,6 +76,18 @@ supermarket of the trip is: branches have no coordinates, and only an accepted s
   purchase. `npm run simulate -w mobile` shows how good the guesses are on made-up households.
 - **Done when** most of a real household's suggestions are accepted for a month.
 
+## 7. Budget and trends
+
+What the finished trips of a month cost, against a budget the household sets, and where it could spend less.
+
+- An amount is from a receipt or an estimate, and the screen always says which. A trip or an item without a price is
+  counted and named, never taken as zero.
+- The month the first trip was recorded in is not an ordinary month, so nothing is compared with it.
+- Suggestions: the regular basket at another branch, at today's prices; a product that receipts show for less elsewhere;
+  a product whose price rose; a category that passed its ordinary month.
+- Built in `mobile/src/budget` and `mobile/src/ui/Budget.tsx`. Tried on made-up trips only. **Done when** a month's total
+  matches the household's receipts, and one suggestion was worth following.
+
 ## Later
 
 Reading receipts and learning from the gaps, prices from small shops, banners.

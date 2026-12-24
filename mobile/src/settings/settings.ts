@@ -22,6 +22,8 @@ export type Values = {
   leastSaving: number;
   /** A neighbourhood or a city, as typed. Empty: not said. */
   area: string;
+  /** For a month, in whole shekels. 0: none was set. */
+  budget: number;
 };
 
 export type Settings = Values & { benefits: OwnBenefit[]; away: Away[]; trip: Trip | null };
@@ -30,9 +32,10 @@ export type Settings = Values & { benefits: OwnBenefit[]; away: Away[]; trip: Tr
 export type Choice = { key: string; value: unknown; at: number };
 export type SettingsState = { saved: Choice[]; queue: Choice[] };
 
-export const DEFAULTS: Values = { kosher: 'any', secondStop: true, leastSaving: 20, area: '' };
+export const DEFAULTS: Values = { kosher: 'any', secondStop: true, leastSaving: 20, area: '', budget: 0 };
 export const NOTHING_SET: SettingsState = { saved: [], queue: [] };
 export const MAX_AMOUNT = 10_000;
+export const MAX_BUDGET = 100_000;
 const MAX_SENT = 200;
 const BENEFIT = 'benefit:';
 const AWAY = 'away:';
@@ -54,6 +57,7 @@ const VALID: { [K in keyof Values]: (value: unknown) => boolean } = {
   secondStop: (value) => typeof value === 'boolean',
   leastSaving: (value) => upTo(MAX_AMOUNT, value),
   area: (value) => typeof value === 'string',
+  budget: (value) => value === 0 || upTo(MAX_BUDGET, value),
 };
 
 function toBenefit({ key, value }: Choice): OwnBenefit[] {
@@ -81,7 +85,7 @@ export function settingsOf(state: SettingsState): Settings {
     return VALID[key](value) ? (value as Values[K]) : DEFAULTS[key];
   };
   return {
-    kosher: read('kosher'), secondStop: read('secondStop'), leastSaving: read('leastSaving'), area: read('area'),
+    kosher: read('kosher'), secondStop: read('secondStop'), leastSaving: read('leastSaving'), area: read('area'), budget: read('budget'),
     benefits: [...all.values()].flatMap(toBenefit).sort((a, b) => a.chain.localeCompare(b.chain) || a.id.localeCompare(b.id)),
     away: [...all.values()].flatMap(toAway).sort((a, b) => a.name.localeCompare(b.name, 'he') || a.id.localeCompare(b.id)),
     trip: toTrip(all.get(TRIP)?.value),
