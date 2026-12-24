@@ -74,7 +74,7 @@ export function BudgetScreen({ trips, settings, ask }: Props) {
             {suggestions.map(({ key: id, title, text, saving, from }) => (
               <View key={id} style={styles.advice}>
                 <Txt style={styles.label}>{title}</Txt>
-                {saving && <Txt style={styles.saving}>{`חיסכון של ${saving}`}</Txt>}
+                {saving && <Txt style={styles.saving}>{saving}</Txt>}
                 <Txt style={styles.hint}>{text}</Txt>
                 <Source from={from} />
               </View>
@@ -149,7 +149,7 @@ function Spent({ month: shown, budget, daysLeft }: { month: Month; budget: numbe
       )}
       {total > 0 && (
         <Txt style={styles.hint}>
-          {!estimate ? 'הכול לפי קבלות.' : !receipt ? 'הכול בהערכה, בלי קבלות.' : `${about(receipt)} לפי קבלות, ועוד ${about(estimate)} בהערכה.`}
+          {!estimate ? 'הכול לפי מה ששולם.' : !receipt ? 'הכול בהערכה, בלי קבלות.' : `${about(receipt)} ששולמו, ועוד ${about(estimate)} בהערכה.`}
         </Txt>
       )}
       {missing !== '' && <Txt style={styles.warning}>{`לא כולל ${missing}, ולכן הסכום האמיתי גבוה יותר.`}</Txt>}
@@ -242,7 +242,7 @@ function Source({ from }: { from: From }) {
   return (
     <View style={styles.source}>
       <View style={[styles.dot, { backgroundColor: from === 'receipt' ? color.violet : ESTIMATE }]} />
-      <Txt style={styles.small}>{from === 'receipt' ? 'לפי קבלה' : 'הערכה'}</Txt>
+      <Txt style={styles.small}>{from === 'receipt' ? 'שולם' : 'הערכה'}</Txt>
     </View>
   );
 }
@@ -258,7 +258,7 @@ function TripRow({ trip: { finishedAt, shop, total, totalFrom, lines } }: { trip
       <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={styles.trip}>
         <View style={styles.grow}>
           <Txt style={styles.label}>{shop.name}</Txt>
-          <Txt style={styles.hint}>{`${date.getDate()}.${date.getMonth() + 1}, ${products(lines.length)}`}</Txt>
+          <Txt style={styles.hint}>{`${date.getDate()}.${date.getMonth() + 1}${lines.length ? `, ${products(lines.length)}` : ''}`}</Txt>
         </View>
         <View style={styles.end}>
           <Txt style={styles.label}>{priceText(total, totalFrom)}</Txt>
@@ -268,6 +268,7 @@ function TripRow({ trip: { finishedAt, shop, total, totalFrom, lines } }: { trip
       </Pressable>
       {open && (
         <View style={styles.lines}>
+          {lines.length === 0 && <Txt style={styles.hint}>אין פירוט של מוצרים.</Txt>}
           {lines.map(({ id, name, quantity, price, priceFrom }) => (
             <View key={id} style={styles.row}>
               <Txt style={[styles.grow, styles.line]}>{quantity === 1 ? name : `${name} × ${quantity}`}</Txt>
