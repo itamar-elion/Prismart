@@ -17,7 +17,7 @@ concurrency: prices
 jobs:
   read:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,7 +29,7 @@ jobs:
           LIMIT: ${{ inputs.limit || '1' }}
         run: |
           read -ra chains <<< "$CHAINS"
-          npm run -s prices -- "${chains[@]}" --limit "$LIMIT" --keep --branches
+          node watch.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
