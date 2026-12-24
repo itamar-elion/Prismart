@@ -191,8 +191,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   console.log(`  suggestions            ${score.suggestions.toFixed(0)}`);
   console.log(`  bought within 4 days   ${score.right.toFixed(0)} (${percent(score.right, score.suggestions)})`);
   console.log(`  bought in 5 to 7 days  ${score.late.toFixed(0)} (${percent(score.late, score.suggestions)})`);
-  console.log(`  wrong                  ${score.wrong.toFixed(0)} (${percent(score.wrong, score.suggestions)}), ` +
-    `of them ${score.wrongAndFull.toFixed(0)} with plenty left`);
+  console.log(`  wrong                  ${score.wrong.toFixed(0)} (${percent(score.wrong, score.suggestions)}): ` +
+    `${score.wrongAndFull.toFixed(0)} with plenty left, the others nearly gone but not bought that week`);
   console.log(`  purchases to guess     ${score.purchases.toFixed(0)}, suggested before ${score.caught.toFixed(0)} ` +
     `(${percent(score.caught, score.purchases)}), missed ${score.missed.toFixed(0)}`);
   console.log(`  days with a line       ${score.daysWithLine.toFixed(0)}, at most ${score.most.toFixed(0)} waiting at once`);

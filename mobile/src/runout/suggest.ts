@@ -31,18 +31,18 @@ export const DAY = 86_400_000;
 export const MIN_PURCHASES = 3;
 
 /** Below this a suggestion is wrong too often to be worth a line on the screen. Chosen with tests/simulate.ts. */
-const MIN_SURE = 0.75;
+const MIN_SURE = 0.8;
 /** The share of the usual gap that must pass before saying that something is probably out. */
 const DUE = 0.85;
-/** After this many usual gaps the product is no longer bought, or is bought elsewhere. */
-const GONE = 2;
+/** After this the product is no longer bought, or is bought elsewhere. A week late is still only a skipped shopping. */
+const gone = (gap: number) => Math.max(1.6 * gap, gap + 7 * DAY);
 /** Only the latest gaps count, so that a new habit replaces an old one. */
 const GAPS = 8;
 /** Purchases closer than this are one: two people, or two shops on one round. */
 const SAME_TRIP = DAY;
 /** How far ahead "the next days" goes: until the next shopping, and further for what lasts long. */
 const AHEAD_DAYS = 4;
-const ahead = (gap: number) => Math.max(AHEAD_DAYS * DAY, 0.2 * gap);
+const ahead = (gap: number) => Math.max(AHEAD_DAYS * DAY, 0.3 * gap);
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -85,8 +85,8 @@ function habit(trips: { at: number; quantity: number }[], quantity: number): Hab
     const middle = median(logs);
     // One missed or forgotten purchase must not make a regular product look irregular.
     const errors = logs.map((log) => Math.min(Math.abs(log - middle), 0.7) ** 2);
-    // A few gaps that happen to agree prove little, so the spread starts from that of an ordinary product.
-    const spread = Math.sqrt((2 * 0.4 ** 2 + errors.reduce((sum, error) => sum + error, 0)) / (2 + gaps.length - 1));
+    // A few gaps that happen to agree prove little, so the spread starts from that of an irregular product.
+    const spread = Math.sqrt((0.5 ** 2 + errors.reduce((sum, error) => sum + error, 0)) / gaps.length);
     return { gap: Math.exp(middle) * quantity ** power, spread };
   });
   return fits.reduce((best, fit) => (fit.spread < best.spread * 0.95 ? fit : best));
@@ -155,11 +155,12 @@ export function suggest({ purchases, dismissals = [], open = [], now, group = na
     const last = trips.at(-1)!;
     const usual = habit(trips, last.quantity);
     const passed = clock(now) - last.at;
-    if (passed < DUE * usual.gap || passed > GONE * usual.gap) continue;
+    if (passed < DUE * usual.gap || passed > gone(usual.gap)) continue;
     if (now < quietUntil(dismissed.get(key) ?? [], bought.map(({ at }) => at), usual.gap)) continue;
 
-    const already = over(usual, passed);
-    const still = (1 - over(usual, passed + ahead(usual.gap))) / (1 - already);
+    // Once late, it does not become less certain by staying late.
+    const by = Math.min(passed, 1.1 * usual.gap);
+    const still = (1 - over(usual, by + ahead(usual.gap))) / (1 - over(usual, by));
     const sure = 1 - still ** pace;
     if (sure < MIN_SURE) continue;
     const latest = bought.at(-1)!;
