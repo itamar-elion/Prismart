@@ -1,5 +1,26 @@
 import type { Chain } from './chains.ts';
+import type { Branch } from './parse.ts';
 import type { BranchPrices } from './read.ts';
+
+/** The live project. Its address is public. */
+export const SUPABASE_URL = 'https://vthiudykafqempxvtxyl.supabase.co';
+
+// The new secret keys are not JWTs and go only in `apikey`; the old service_role key goes in both.
+const keyHeaders = (key: string): Record<string, string> =>
+  ({ apikey: key, ...(key.startsWith('eyJ') && { authorization: `Bearer ${key}` }) });
+
+async function answer(response: Response): Promise<Response> {
+  if (response.ok) return response;
+  throw new Error(`Supabase answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+}
+
+/** The Jerusalem branches of a chain that were saved before, for when its portal has no list of them. */
+export async function savedBranches(url: string, key: string, chain: Chain): Promise<Branch[]> {
+  const query = new URLSearchParams({ select: 'store_id,name,address', chain: `eq.${chain.key}` });
+  const response = await answer(await fetch(`${url}/rest/v1/branches?${query}`, { headers: keyHeaders(key), signal: AbortSignal.timeout(30_000) }));
+  const rows = (await response.json()) as { store_id: string; name: string; address: string }[];
+  return rows.map((row) => ({ storeId: row.store_id, name: row.name, address: row.address, city: 'ירושלים' }));
+}
 
 /** What the database function `save_branch_prices` takes. One call replaces everything known about a branch. */
 export function toRow(chain: Chain, { branch, items, promos, priceFile }: BranchPrices) {
@@ -12,12 +33,10 @@ export function toRow(chain: Chain, { branch, items, promos, priceFile }: Branch
 
 /** The key is the secret one, which passes over row level security. It never goes into the app. */
 export async function saveToSupabase(url: string, key: string, chain: Chain, prices: BranchPrices): Promise<void> {
-  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/save_branch_prices`, {
+  await answer(await fetch(`${url}/rest/v1/rpc/save_branch_prices`, {
     method: 'POST',
-    // The new secret keys are not JWTs and go only in `apikey`; the old service_role key goes in both.
-    headers: { apikey: key, 'content-type': 'application/json', ...(key.startsWith('eyJ') && { authorization: `Bearer ${key}` }) },
+    headers: { ...keyHeaders(key), 'content-type': 'application/json' },
     body: JSON.stringify(toRow(chain, prices)),
     signal: AbortSignal.timeout(120_000),
-  });
-  if (!response.ok) throw new Error(`Supabase answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  }));
 }
