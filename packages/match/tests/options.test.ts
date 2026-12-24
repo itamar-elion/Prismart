@@ -113,6 +113,30 @@ describe('the list as a basket', () => {
     assert.ok(lines[0]!.byWeight);
     assert.deepEqual(weightAssumed, ['b']);
   });
+  test('what is counted by the piece and sold in packs', () => {
+    const packs = (name: string, label: string, quantity = 1) =>
+      toLines([item('a', name, quantity)], [match(name, { label })]).lines[0]!.quantity;
+    const paper = 'נייר טואלט לילי 32 גלילים';
+    assert.equal(packs('32 נייר טואלט', paper), 1);
+    assert.equal(packs('נייר טואלט', paper, 32), 1);
+    assert.equal(packs('נייר טואלט', paper, 40), 2);
+    assert.equal(packs('40 חיתולים', 'חיתולים האגיס מידה 4 44 יח'), 1);
+    assert.equal(packs('10 פיתות', 'פיתות 10 יחידות'), 1);
+    // Names as two chains write them: without the word, and cut in the middle of it.
+    assert.equal(packs('נייר טואלט', 'נייר טואלט לילי לבן 32', 64), 2);
+    assert.equal(packs('נייר טואלט', 'נייר טואלט מולט 30 ג', 60), 2);
+    assert.equal(packs('נייר טואלט', 'נייר טואלט מולטי', 32), 1, 'nobody buys 32 packs, even when the name does not say how many are in one');
+  });
+  test('a small number, or one that says so, counts packs', () => {
+    const packs = (name: string, label: string, quantity = 1) =>
+      toLines([item('a', name, quantity)], [match(name, { label })]).lines[0]!.quantity;
+    const paper = 'נייר טואלט לילי 32 גלילים';
+    assert.equal(packs('3 נייר טואלט', paper), 3);
+    assert.equal(packs('6 חבילות נייר טואלט', paper), 6);
+    assert.equal(packs('נייר טואלט 32 גלילים', paper, 6), 6);
+    assert.equal(packs('12 מגבונים', 'מגבונים האגיס 56 יחידות'), 12, 'nobody counts single wipes');
+    assert.equal(packs('8 במבה', 'במבה 80 גרם'), 8);
+  });
   test('the basket is priced with them', () => {
     const sold = (code: string, price: number, more = {}) =>
       ({ code, barcode: code, name: '', manufacturer: '', quantity: null, unit: '', weighted: false, price, ...more });

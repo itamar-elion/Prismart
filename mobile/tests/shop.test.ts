@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groups } from '../src/list/groups.ts';
 import { addItem, buy, EMPTY, removeItems, setPlace, unbuy, view } from '../src/list/list.ts';
-import { hidePlace, NOTHING_SET, settingsOf } from '../src/settings/settings.ts';
+import { hidePlace, NOTHING_SET, setClub, settingsOf } from '../src/settings/settings.ts';
 import { answerFor } from '../src/shop/answer.ts';
+import { clubsIn } from '../src/shop/clubs.ts';
 import { toOffers, wantedFor } from '../src/shop/prices.ts';
 import type { Prices } from '../src/shop/prices.ts';
 import { about, age, inShop, products, shopName } from '../src/shop/text.ts';
@@ -29,6 +30,30 @@ test('the same list is the same question, whatever its order', () => {
   const asked = wantedFor([...lines, own, { ...own, chainCodes: { a: ['1'] } }]);
   assert.deepEqual(asked, { barcodes: ['3', '5', '71', '72'], codes: { a: ['1', '9'], b: ['2'] } });
   assert.equal(JSON.stringify(wantedFor([own, ...lines])), JSON.stringify(asked));
+});
+
+test('a club promotion counts only for who has the club, and only when the club is one we know', () => {
+  const [promo] = PRICES.promos;
+  const card = '2 - מועדון אשראי של הקמעונאי';
+  const prices: Prices = {
+    ...PRICES, branches: [shop('shufersal:1', [10, null, null])], promos: [],
+    clubPromos: [
+      { ...promo!, id: 'card', description: 'למחזיקי הכרטיס', branches: ['shufersal:1'], offer: { kind: 'price', qty: 1, total: 6 }, clubs: [card] },
+      { ...promo!, id: 'workers', branches: ['shufersal:1'], offer: { kind: 'price', qty: 1, total: 1 }, clubs: ['1 - מועדון עובדים'] },
+    ],
+  };
+  const best = (state = NOTHING_SET) => answerFor({ ...list, lines: [lines[0]!] }, prices, settingsOf(state)).best!;
+  assert.equal(best().basket.finalTotal, 1000);
+  const member = best(setClub(NOTHING_SET, 'shufersal-card', true, 1));
+  assert.deepEqual([member.basket.finalTotal, member.priced[0]!.promo], [600, 'למחזיקי הכרטיס']);
+  assert.equal(best(setClub(setClub(NOTHING_SET, 'shufersal-card', true, 1), 'shufersal-card', false, 2)).basket.finalTotal, 1000);
+});
+
+test('a promotion for either of two clubs is read as both, and a longer list of conditions as none', () => {
+  assert.deepEqual(clubsIn('carrefour', ['(2=מועדון קרפור אשראי|2=מועדון אפליקציה)']), ['carrefour-card', 'carrefour-app']);
+  assert.deepEqual(clubsIn('carrefour', ['2=מועדון קרפור אשראי']), ['carrefour-card']);
+  assert.deepEqual(clubsIn('shufersal', ['2=מועדון קרפור אשראי']), []);
+  assert.deepEqual(clubsIn('shufersal', ['1 - מועדון לקוחות & 2 - מועדון אשראי של הקמעונאי']), []);
 });
 
 test('each branch gets its own prices and promotions, and an old one gets nothing', () => {
