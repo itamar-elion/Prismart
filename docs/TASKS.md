@@ -49,6 +49,12 @@ When a category is bought at a regular shop and the household has none yet, sugg
 near the supermarket of the coming trip. Being defined with the owner: which kinds of shops, near what, and what makes
 one worth suggesting.
 
+## 6. What is about to run out
+
+- Guess it from the purchases, and ask in one line above the list: add, or "still have some". Nothing before a third
+  purchase. `npm run simulate -w mobile` shows how good the guesses are on made-up households.
+- **Done when** most of a real household's suggestions are accepted for a month.
+
 ## Later
 
-Guessing what ran out, reading receipts and learning from the gaps, prices from small shops, banners.
+Reading receipts and learning from the gaps, prices from small shops, banners.

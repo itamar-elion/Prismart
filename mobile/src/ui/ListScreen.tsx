@@ -13,11 +13,13 @@ import type { ListStore } from '../list/store.ts';
 import { toMatch } from '../match/products.ts';
 import type { Products } from '../match/products.ts';
 import { useQuestion } from '../match/useProducts.ts';
+import type { HistoryStore } from '../runout/store.ts';
 import { Button, Icon, Txt } from './basics.tsx';
 import { Composer } from './Composer.tsx';
 import { ItemRow } from './ItemRow.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
 import { ProductLine, ProductQuestion } from './ProductPicker.tsx';
+import { RunningOut } from './RunningOut.tsx';
 import { Spectrum } from './Spectrum.tsx';
 import { color, font, placeColor } from './theme.ts';
 
@@ -27,11 +29,12 @@ type Props = {
   list: ListStore;
   /** null: no prices to choose from. */
   products?: Products | null;
+  history: HistoryStore | null;
   notice?: string;
   onMenu?: () => void;
 };
 
-export function ListScreen({ list, products = null, notice, onMenu }: Props) {
+export function ListScreen({ list, products = null, history, notice, onMenu }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
@@ -160,6 +163,9 @@ export function ListScreen({ list, products = null, notice, onMenu }: Props) {
             )}
             {which && !question && !writing && (
               <ProductQuestion key={which.item.id} question={which} onChoose={(choice) => match(which.item, choice)} />
+            )}
+            {history && !writing && (
+              <RunningOut list={list} history={history} open={shown.items} most={question || which ? 1 : 3} onBar={setBar} />
             )}
             {byPlace.length === 0 && (
               <Txt style={styles.empty}>

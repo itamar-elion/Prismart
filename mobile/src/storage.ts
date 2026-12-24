@@ -10,4 +10,7 @@ export const storage = {
 
 /** The list kept on this phone while there is no server to share it through. */
 export const LOCAL_LIST = 'list:local';
+/** What was bought with that list. */
+export const LOCAL_HISTORY = 'history:local';
 export const listKey = (user: string, home: string) => `list:${user}:${home}`;
+export const historyKey = (user: string, home: string) => `history:${user}:${home}`;
