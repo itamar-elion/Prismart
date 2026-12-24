@@ -100,6 +100,8 @@ function Form({ start, onChange }: { start: Draft; onChange: (draft: Draft) => v
       />
       <Txt style={styles.label}>הכי הרבה בחודש (לא חובה)</Txt>
       <NumberField label="ההנחה הגבוהה ביותר בחודש, בשקלים" unit="₪" text={draft.cap} onChange={(cap) => edit({ cap })} />
+      <Txt style={styles.label}>רק בקנייה של לפחות (לא חובה)</Txt>
+      <NumberField label="הקנייה הקטנה ביותר שמזכה בהנחה, בשקלים" unit="₪" text={draft.min} onChange={(min) => edit({ min })} />
       <Txt style={styles.label}>איפה רואים את ההנחה?</Txt>
       <Choices
         label="איפה רואים את ההנחה" value={draft.shownOn} onChoose={(shownOn) => edit({ shownOn })}
