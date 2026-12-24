@@ -1,0 +1,23 @@
+{
+  "name": "prismart",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node --test \"packages/*/tests/*.test.ts\"",
+    "prices": "node packages/prices/src/cli.ts"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^24.19.5",
+    "typescript": "~5.9"
+  }
+}
