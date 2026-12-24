@@ -2,6 +2,7 @@
 // estimates, or between an estimate and a receipt, may be a mistake of the estimate.
 import { priceBasket } from '@prismart/basket';
 import type { Agorot, Line } from '@prismart/basket';
+import { isBarcode } from '@prismart/prices/barcode';
 import { category } from '../list/categories.ts';
 import { DAY } from '../runout/suggest.ts';
 import { forBasket, isAway } from '../settings/settings.ts';
@@ -9,8 +10,8 @@ import type { Settings } from '../settings/settings.ts';
 import { toOffers } from '../shop/prices.ts';
 import type { Prices } from '../shop/prices.ts';
 import { about, exact, inShop, products, shopName } from '../shop/text.ts';
-import { byCategory, month, monthOf, usualByCategory } from './budget.ts';
 import type { From, Trip } from '../trips/trips.ts';
+import { byCategory, month, monthOf, usualByCategory } from './budget.ts';
 
 export type Advice = { key: string; title: string; text: string; saving: string | null; from: From };
 
@@ -18,6 +19,9 @@ const RECENT = 90 * DAY;
 /** A smaller difference isn't worth a line on the screen. */
 const LEAST: Agorot = 100;
 const MOST = 4;
+
+/** Any other code belongs to one chain, where another chain may use the same number for something else. */
+const shared = (code: string | null): code is string => code !== null && isBarcode(code);
 
 type Paid = { name: string; quantity: number; unit: Agorot; shop: string; at: number };
 
@@ -35,7 +39,7 @@ function paid(trips: Trip[], now: number): Map<string, (Paid & { place: string }
   for (const trip of [...trips].sort((a, b) => a.finishedAt - b.finishedAt)) {
     if (trip.finishedAt < now - RECENT || trip.finishedAt > now) continue;
     for (const { code, name, quantity, price, priceFrom } of trip.lines) {
-      if (code === null || price === null || priceFrom !== 'receipt' || !(quantity > 0)) continue;
+      if (!shared(code) || price === null || priceFrom !== 'receipt' || !(quantity > 0)) continue;
       const one = { name, quantity, unit: price / quantity, shop: trip.shop.name, place: placeKey(trip), at: trip.finishedAt };
       all.set(code, [...(all.get(code) ?? []), one]);
     }
@@ -104,7 +108,7 @@ export function regularBasket(trips: Trip[], now: number): { shop: string; lines
   for (const { id, shop, lines } of recent) {
     visits.set(shop.id!, (visits.get(shop.id!) ?? 0) + 1);
     for (const { code, quantity } of lines) {
-      if (code !== null && quantity > 0) bought.set(code, { trips: (bought.get(code)?.trips ?? new Set()).add(id), quantity });
+      if (shared(code) && quantity > 0) bought.set(code, { trips: (bought.get(code)?.trips ?? new Set()).add(id), quantity });
     }
   }
   const lines = [...bought].filter(([, one]) => one.trips.size >= 2).map(([code, { quantity }]) => ({ id: code, quantity, barcodes: [code] }));

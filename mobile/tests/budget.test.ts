@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addMonths, byCategory, month, readBudget, sameTimeBefore, trend, usualByCategory, usualTotal } from '../src/budget/budget.ts';
+import { addMonths, byCategory, month, monthOf, moveDay, readBudget, readPaid, sameTimeBefore, trend, usualByCategory, usualTotal } from '../src/budget/budget.ts';
 import { advice, cheaperShop, regularBasket } from '../src/budget/save.ts';
 import { choose, hidePlace, NOTHING_SET, settingsOf } from '../src/settings/settings.ts';
 import type { Prices } from '../src/shop/prices.ts';
@@ -68,8 +68,22 @@ test('a budget is typed in any ordinary way', () => {
   for (const text of ['', '0', '-5', 'x', '1.2.3', '100001']) assert.equal(readBudget(text), null, text);
 });
 
+test('an amount that was paid keeps its agorot', () => {
+  assert.deepEqual(['85', '85.5', '85,50', '1,234.56', ' 12.30 ₪'].map(readPaid), [8_500, 8_550, 8_550, 123_456, 1_230]);
+  for (const text of ['', '0', '-5', 'x', '1.2.3', '1.234', '100001']) assert.equal(readPaid(text), null, text);
+});
+
+test('days are counted by the calendar, and never pass today', () => {
+  const now = new Date(2026, 11, 1, 8, 30).getTime();
+  assert.equal(moveDay(now, 1, now), now);
+  const before = moveDay(now, -1, now);
+  assert.equal(monthOf(before), '2026-11');
+  assert.equal(moveDay(before, 1, now), now);
+});
+
 const NOW = on(2026, 12, 24);
-const oil = (price: number, rest = {}) => line('pantry', price, { name: 'שמן זית', code: '71', ...rest });
+const OIL = '7290000066318';
+const oil = (price: number, rest = {}) => line('pantry', price, { name: 'שמן זית', code: OIL, ...rest });
 
 test('the same product for less in another shop, only when receipts say so', () => {
   const trips = [trip(on(2026, 12, 1), 6_000, 'receipt', [oil(3_000)], OTHER), trip(on(2026, 12, 20), 8_000, 'receipt', [oil(8_000, { quantity: 2 })])];
@@ -83,6 +97,12 @@ test('the same product for less in another shop, only when receipts say so', () 
   const guessed = [trips[0]!, trip(on(2026, 12, 20), 8_000, 'estimate', [oil(8_000, { quantity: 2, priceFrom: 'estimate' })])];
   assert.deepEqual(advice(guessed, NOW), []);
   assert.deepEqual(advice(trips, on(2027, 6, 1)), [], 'old prices say nothing about today');
+});
+
+test('a code of one chain is not the same product in another', () => {
+  const own = (price: number) => line('produce', price, { code: '3329' });
+  const trips = [trip(on(2026, 12, 1), 1_000, 'receipt', [own(1_000)], OTHER), trip(on(2026, 12, 20), 9_000, 'receipt', [own(9_000)])];
+  assert.deepEqual(advice(trips, NOW), []);
 });
 
 test('a price that rose, but not one that came back from a sale', () => {
@@ -101,9 +121,9 @@ test('a category that passed its ordinary month', () => {
   assert.equal(advice([...before, at(12, 16_000, 'estimate')], NOW)[0]!.from, 'estimate');
 });
 
-const CODES = ['71', '72', '73', '74'];
+const CODES = [OIL, '10900035187', '3400500', '3402809'];
 const regular = [1, 8, 15].map((day) => trip(on(2026, 12, day), 1, 'estimate',
-  CODES.map((code) => line('pantry', 1, { code, quantity: code === '71' ? 2 : 1, priceFrom: 'estimate' }))));
+  CODES.map((code) => line('pantry', 1, { code, quantity: code === OIL ? 2 : 1, priceFrom: 'estimate' }))));
 const branch = (id: string, prices: (number | null)[]) => ({
   id, chain: id.split(':')[0]!, chainName: 'רשת', name: id, address: '', asOf: '2026-12-24T06:00', fresh: true, prices,
 });
@@ -115,7 +135,7 @@ test('the regular basket is what was bought at least twice, where the household 
   const once = trip(on(2026, 12, 20), 1, 'estimate', [line('pantry', 1, { code: '99' })], OTHER);
   const basket = regularBasket([...regular, once], NOW)!;
   assert.equal(basket.shop, HOME.id);
-  assert.deepEqual(basket.lines.map(({ id, quantity }) => [id, quantity]), [['71', 2], ['72', 1], ['73', 1], ['74', 1]]);
+  assert.deepEqual(basket.lines.map(({ id, quantity }) => [id, quantity]), CODES.map((code) => [code, code === OIL ? 2 : 1]));
   assert.equal(regularBasket([once], NOW), null);
 });
 

@@ -99,6 +99,8 @@ What the finished trips of a month cost, against a budget the household sets, an
 - The month the first trip was recorded in is not an ordinary month, so nothing is compared with it.
 - Suggestions: the regular basket at another branch, at today's prices; a product that receipts show for less elsewhere;
   a product whose price rose; a category that passed its ordinary month.
+- A purchase that never was a list, such as cash at the market, is added by hand: where, when and how much. A wrong amount
+  is corrected in the trip itself.
 - Built in `mobile/src/budget` and `mobile/src/ui/Budget.tsx`. Tried on made-up trips only. **Done when** a month's total
   matches the household's receipts, and one suggestion was worth following.
 

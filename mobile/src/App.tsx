@@ -99,7 +99,7 @@ function Screens({ list, trips, settings, branches, ask, reader, home, now, onCh
             summary={summary} onSummary={setSummary} onDone={() => onChange('list')}
           />
         )
-        : now === 'budget' && settings ? <BudgetScreen trips={finished} settings={settings} ask={ask} /> : home}
+        : now === 'budget' && settings ? <BudgetScreen trips={finished} settings={settings} ask={ask} change={trips?.change ?? null} /> : home}
     </Tabs>
   );
 }
