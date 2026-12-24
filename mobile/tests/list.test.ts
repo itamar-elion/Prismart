@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boughtItems, groups, shops, unanswered } from '../src/list/groups.ts';
 import {
-  addItem, buy, carryOver, confirm, editItem, EMPTY, keepHere, MAX_SENT, removeItems, restore, restoreItems, setPlace,
-  toSend, unbuy, view,
+  addItem, buy, carryOver, confirm, editItem, EMPTY, keepHere, MAX_SENT, removeItems, restore, restoreItems, setMatch,
+  setPlace, toSend, unbuy, view,
 } from '../src/list/list.ts';
 import type { ListState } from '../src/list/list.ts';
 
@@ -120,4 +120,22 @@ test('a list kept on one phone moves whole into a household', () => {
   const moved = view(carryOver(local));
   assert.deepEqual(moved.items.map(({ id, name, bought }) => [id, name, bought]), [['a', 'חלב', null], ['b', 'לחם', 3]]);
   assert.deepEqual(moved.places, local.places);
+});
+
+test('a product is chosen once for a name, changed, and put off', () => {
+  const choice = { label: 'חלב 3%', anyBrand: false, byWeight: false, barcodes: ['1'], chainCodes: {} };
+  let state = setMatch(EMPTY, '2 חלב', choice, 100);
+  assert.deepEqual(view(state).matches, [{ name: 'חלב', choice, at: 100 }]);
+  state = setMatch(keepHere(state), 'חלב', { ...choice, barcodes: ['2'] }, 50);
+  assert.deepEqual(view(state).matches.map((match) => match.choice?.barcodes), [['2']], 'even when this clock runs behind');
+  assert.deepEqual(view(setMatch(state, 'חלב', null, 200)).matches, [{ name: 'חלב', choice: null, at: 200 }]);
+  assert.deepEqual(view(carryOver(state)).matches, view(state).matches);
+
+  const loose = setMatch(EMPTY, 'חצי קילו עגבניות', { ...choice, byWeight: true }, 1);
+  assert.equal(view(setMatch(loose, 'קילו עגבניות', null, 2)).matches.length, 1);
+});
+
+test('a list saved before products could be chosen still opens', () => {
+  const { matches, ...old } = addItem(EMPTY, 'a', 1, milk);
+  assert.deepEqual(restore(JSON.stringify(old)), { ...old, matches });
 });
