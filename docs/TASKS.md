@@ -8,6 +8,16 @@ A shared shopping list that knows what things cost, and says where to shop.
 | Supabase | Sign-in, the database, and live updates between the household's phones |
 | `worker` | Cloudflare Worker: a daily job that reads the chains' price files, and the API that works out where to shop |
 
+## The first TestFlight build
+
+Decided by the owner on 2026-12-24: one build, once all of this is in `dev`.
+
+1. Three screens: the list as the home screen, shopping in a chosen branch (by aisle or category, last-minute items, the
+   end of the trip, and a scan of the receipt), and the budget.
+2. Checks, then a QA session as different kinds of customers, then a second one after reading what people like and dislike
+   in similar apps.
+3. The build. Then the household uses only this list for a week, and one real trip is compared with its receipt.
+
 ## 1. Prices
 
 Read the price and promotion files the chains must publish by law, every morning, for the branches in Jerusalem.
@@ -29,9 +39,12 @@ Read the price and promotion files the chains must publish by law, every morning
 - The first time an item is added, offer three or four real products. The choice is kept. "Any brand" is a choice too.
 - Chains are joined by barcode. Private labels have no shared barcode, so they count only under "any brand".
 - **Done when** 100 products the household buys are matched, each with a price in at least two chains.
-- Built in `packages/match` and shown in the list once prices are loaded; until then nothing asks. Tested only on invented
-  product names (`packages/match/tests/catalogue.ts`): check it on the first real day of prices. "Any brand" joins only
+- Built in `packages/match` and shown in the list once prices are loaded; until then nothing asks. "Any brand" joins only
   products whose names say the same kind and size, so it leaves some out. No product photos.
+- Checked on 2026-12-24 with about 150 common words on the real prices of one branch of each of eight chains, without Rami
+  Levy and Osher Ad. What was wrong there is kept in `packages/match/tests/real-names.test.ts`. Known gaps: two chains cut
+  every name at 20 letters, so a kind can be missing from it; close to half of the products name no maker; and prepared
+  food sold by weight can come before the packed kind ("אפונה"). Not checked on this household's own list yet.
 
 ## 4. Where to shop
 
