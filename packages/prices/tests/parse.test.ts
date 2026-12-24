@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deflateRawSync, gzipSync } from 'node:zlib';
 import { decode } from '../src/decode.ts';
-import { fileStoreAndTime, inJerusalem, isBarcode, newest, parseBranches, parseItems } from '../src/parse.ts';
+import { isBarcode } from '../src/barcode.ts';
+import { fileStoreAndTime, inJerusalem, newest, parseBranches, parseItems } from '../src/parse.ts';
 
 const ITEMS = `<?xml version="1.0" encoding="utf-8"?><Root><Items Count="4">
 <Item><ItemCode>07290000066318</ItemCode><ItemNm>קמח &amp; "לבן"</ItemNm><ManufacturerName/><Quantity>1.00</Quantity><UnitQty>ק"ג</UnitQty><bIsWeighted>0</bIsWeighted><ItemPrice>4.90</ItemPrice></Item>

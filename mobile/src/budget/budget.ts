@@ -112,6 +112,20 @@ export function usualByCategory(trips: Trip[], key: string): Map<string, Agorot>
   return usual;
 }
 
+/** The day before or after, at noon; today is right now, because a trip can't end later than that. */
+export function moveDay(at: number, days: number, now: number): number {
+  const date = new Date(at);
+  const moved = new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12).getTime();
+  return moved >= now || new Date(moved).toDateString() === new Date(now).toDateString() ? now : moved;
+}
+
+/** A typed amount, in agorot. A comma before one or two last digits is a decimal point. null: not an amount. */
+export function readPaid(text: string): Agorot | null {
+  const plain = text.replace(/[\s₪]/g, '').replace(/,(?=\d{1,2}$)/, '.').replace(/,/g, '');
+  const amount = /^\d+(\.\d{1,2})?$/.test(plain) ? Math.round(Number(plain) * 100) : 0;
+  return amount > 0 && amount <= MAX_BUDGET * 100 ? amount : null;
+}
+
 /** A typed monthly budget in whole shekels. null: not a budget. */
 export function readBudget(text: string): number | null {
   const digits = text.replace(/[,\s₪]/g, '');
