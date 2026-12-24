@@ -15,7 +15,21 @@ ignores. Nothing is written to the database without `--save`. `npm run prices --
   08:05). Until the list is up, `packages/prices/src/known-branches.json` stands in for it; `--branches` prints it.
 - Clubs and cards are kept with each promotion. Coupons, gifts of another product and deals by weight are left out.
 
-## The daily job on Cloudflare: the design
+## Every day, on a computer at home
+
+Until further notice the prices are updated from the owner's Windows computer, which every portal answers.
+
+```
+npm run prices:setup
+```
+
+It asks for the Supabase secret key (dashboard, Project Settings, API Keys, Secret keys), keeps it in `.env.local`, which
+git ignores, and adds a task named "Prismart prices" to Windows: every day at 08:30 and 20:30, so that both chains that
+list their branches for part of the day are caught. A run that was missed because the computer was off starts when it is
+on again. It then runs once. `data/report.txt` says what the last run found, and `npm run prices:stop` removes the task.
+The task runs the code that is in this folder, so keep it on `dev`.
+
+## The daily job on Cloudflare: the design, for later
 
 Measured on 2026-12-24, from GitHub: 75 Jerusalem branches, 337,000 prices and 46,000 promotions in under three minutes,
 nearly all of it waiting. Reading took 8.7 seconds of processor time, about 0.12 for a branch.
@@ -35,5 +49,3 @@ nearly all of it waiting. Reading took 8.7 seconds of processor time, about 0.12
 from GitHub. Cloudflare can run a Worker near Tel Aviv (`"placement": { "region": "aws:il-central-1" }`; a cron run is not
 placed, so it has to call the Worker through a service binding), but whether the portal then answers has to be tried with
 one small Worker. If it does not: a computer in Israel runs `npm run prices -- carrefour --save` once a day.
-
-**Until then** the GitHub workflow can do the same job for free, without Carrefour: about 90 minutes a month.

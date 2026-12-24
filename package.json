@@ -11,7 +11,9 @@
     "check": "npm run typecheck && npm test",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node --test \"packages/*/tests/*.test.ts\" \"mobile/tests/*.test.ts\"",
-    "prices": "node packages/prices/src/cli.ts"
+    "prices": "node --env-file-if-exists=.env.local packages/prices/src/cli.ts",
+    "prices:setup": "node packages/prices/src/setup.ts",
+    "prices:stop": "node packages/prices/src/setup.ts --stop"
   },
   "engines": {
     "node": "^22.18.0 || >=24"
