@@ -39,7 +39,7 @@ export async function readChain(chain: Chain, options: Options): Promise<{ branc
   let promoFiles: Map<string, RemoteFile>;
   try {
     const list = async () => parseBranches(await read(await portal.branches())).filter(inJerusalem);
-    const remembered = options.known ?? (known as Record<string, Branch[]>)[chain.key];
+    const remembered = options.known?.length ? options.known : (known as Record<string, Branch[]>)[chain.key];
     branches = (await list().catch((error: unknown) => {
       if (error instanceof NoBranchesFile && remembered?.length) return remembered;
       throw error;
