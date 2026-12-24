@@ -10,7 +10,7 @@ on:
         description: Branches of each chain
         default: '1'
   push:
-    branches: [feature/chain-prices]
+    branches: [debug/portals]
 permissions:
   contents: read
 concurrency: prices
@@ -29,7 +29,7 @@ jobs:
           LIMIT: ${{ inputs.limit || '1' }}
         run: |
           read -ra chains <<< "$CHAINS"
-          npm run -s prices -- "${chains[@]}" --limit "$LIMIT" --keep
+          node dbg.ts; curl -sv -m 25 -o /dev/null https://prices.carrefour.co.il/ 2>&1 | tail -8; getent hosts prices.carrefour.co.il
       - uses: actions/upload-artifact@v4
         if: always()
         with:
