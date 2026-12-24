@@ -10,6 +10,7 @@ export const color = {
   leaf: '#3C9150',
   orange: '#F2902B',
   tomato: '#DF432E',
+  danger: '#C93620', // the tomato, dark enough to read
 };
 
 export const font = {
@@ -18,7 +19,8 @@ export const font = {
   text: 'Assistant_600SemiBold',
 };
 
-const SHOP_COLORS = [color.leaf, color.orange, color.tomato, '#1F8F9C', '#B8478F'];
+// The logo's orange is too light for a ring on white.
+const SHOP_COLORS = [color.leaf, '#D9730F', color.tomato, '#1F8F9C', '#B8478F'];
 
 /** A place keeps one colour across the whole screen. The supermarket is the prism itself. */
 export function placeColor(place: string | null, shops: string[]): string {

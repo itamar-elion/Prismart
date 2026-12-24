@@ -6,11 +6,13 @@ type Props = {
   shops: string[];
   /** undefined: nothing chosen yet. */
   place?: string | null;
+  /** An example of a shop name, for the category in question. */
+  example?: string;
   onChoose: (place: string | null) => void;
 };
 
 /** "In the supermarket" or one named shop. */
-export function PlacePicker({ shops, place, onChoose }: Props) {
+export function PlacePicker({ shops, place, example = 'המעדנייה', onChoose }: Props) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const save = () => {
@@ -33,7 +35,7 @@ export function PlacePicker({ shops, place, onChoose }: Props) {
         <View style={styles.row}>
           <Field
             autoFocus value={name} onChangeText={setName} onSubmitEditing={save} maxLength={60} returnKeyType="done"
-            placeholder="למשל: הירקן בשוק" accessibilityLabel="שם החנות" style={styles.field}
+            placeholder={`למשל: ${example}`} accessibilityLabel="שם החנות" style={styles.field}
           />
           <Button label="שמירה" disabled={!name.trim()} onPress={save} />
         </View>

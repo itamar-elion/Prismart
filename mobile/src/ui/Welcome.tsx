@@ -52,5 +52,5 @@ const styles = StyleSheet.create({
   name: { fontFamily: font.title, fontSize: 44, lineHeight: 56, color: color.violet },
   content: { width: '100%', maxWidth: 420, gap: 16, padding: 24, minHeight: 220 },
   lead: { fontSize: 20, lineHeight: 28, textAlign: 'center' },
-  problem: { fontSize: 16, color: color.tomato },
+  problem: { fontSize: 16, color: color.danger },
 });

@@ -79,7 +79,7 @@ export function HouseholdSheet({ supabase, home, onOpen, onClose, onSignOut }: S
     else setProblem('אין חיבור כרגע. כדאי לנסות שוב.');
   }
   const share = () => Share.share({
-    message: `הזמנה לרשימת הקניות שלנו ב-Prismart. נכנסים לאפליקציה ומזינים את הקוד: ${code}\nהקוד טוב לאדם אחד, ליומיים.`,
+    message: `הזמנה לרשימת הקניות שלנו ב-Prismart. נכנסים לאפליקציה ומזינים את הקוד: ${code}\nהקוד מתאים לאדם אחד ותקף ליומיים.`,
   }).catch(() => undefined);
 
   return (
@@ -88,11 +88,14 @@ export function HouseholdSheet({ supabase, home, onOpen, onClose, onSignOut }: S
         <Pressable accessibilityLabel="סגירה" accessibilityRole="button" onPress={onClose} style={styles.shade} />
         <KeyboardAvoidingView behavior="padding">
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
-            <Txt accessibilityRole="header" style={styles.title}>שיתוף הרשימה</Txt>
+            <View style={styles.head}>
+              <Txt accessibilityRole="header" style={styles.title}>שיתוף הרשימה</Txt>
+              <Button label="סגירה" tone="plain" style={styles.close} onPress={onClose} />
+            </View>
             {code ? (
               <>
                 <Txt selectable style={styles.code}>{code}</Txt>
-                <Txt style={styles.hint}>הקוד טוב לאדם אחד, ליומיים. מי שמצטרף רואה ומשנה את כל הרשימה.</Txt>
+                <Txt style={styles.hint}>הקוד מתאים לאדם אחד ותקף ליומיים. מי שמצטרף רואה ומשנה את כל הרשימה.</Txt>
                 <Button label="שליחת הקוד" onPress={share} />
               </>
             ) : (
@@ -120,6 +123,8 @@ const styles = StyleSheet.create({
     width: '100%', maxWidth: 560, alignSelf: 'center', gap: 12, padding: 20, backgroundColor: color.cream,
     borderTopStartRadius: 26, borderTopEndRadius: 26,
   },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  close: { paddingHorizontal: 4 },
   title: { fontFamily: font.title, fontSize: 23, lineHeight: 30 },
   code: { fontFamily: font.title, fontSize: 34, lineHeight: 46, textAlign: 'center', color: color.violet, writingDirection: 'ltr' },
   hint: { fontSize: 15, lineHeight: 21, color: color.muted },

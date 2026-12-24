@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { category } from '../list/categories.ts';
+import { category, exampleShop, sameName } from '../list/categories.ts';
 import { boughtItems, groups, placeOf, shops as namedShops, unanswered } from '../list/groups.ts';
 import { addItem, buy, editItem, removeItems, restoreItems, setPlace, unbuy, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
@@ -15,21 +15,22 @@ import { PlacePicker } from './PlacePicker.tsx';
 import { Spectrum } from './Spectrum.tsx';
 import { color, font, placeColor } from './theme.ts';
 
-const UNDO_MS = 6000;
+const BAR_MS = 6000;
 
 type Props = { list: ListStore; notice?: string; onMenu?: () => void };
 
 export function ListScreen({ list, notice, onMenu }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<Item[]>([]);
+  const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
+  const [writing, setWriting] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (!removed.length) return;
-    const timer = setTimeout(() => setRemoved([]), UNDO_MS);
+    if (!bar) return;
+    const timer = setTimeout(() => setBar(null), BAR_MS);
     return () => clearTimeout(timer);
-  }, [removed]);
+  }, [bar]);
 
   if (!ready) return <View style={styles.screen} />;
 
@@ -42,15 +43,49 @@ export function ListScreen({ list, notice, onMenu }: Props) {
 
   const remove = (items: Item[]) => {
     list.change((now) => removeItems(now, items, Date.now()));
-    setRemoved(items);
+    setBar({
+      text: items.length === 1 ? `נמחק: ${items[0]!.name}` : `נמחקו ${items.length} מוצרים`,
+      action: 'ביטול',
+      run: () => list.change((now) => restoreItems(now, items, Date.now())),
+    });
     setOpen(null);
+  };
+  const tick = (item: Item) => {
+    setOpen(null);
+    if (item.bought !== null) {
+      setBar(null);
+      list.change((now) => unbuy(now, item, Date.now(), Crypto.randomUUID()));
+      return;
+    }
+    const at = Date.now();
+    list.change((now) => buy(now, item, at));
+    // The row leaves at once and the next one takes its place, so a slip of the finger is easy.
+    setBar({
+      text: `נקנה: ${item.name}`,
+      action: 'ביטול',
+      run: () => list.change((now) => unbuy(now, { ...item, bought: at }, Date.now(), Crypto.randomUUID())),
+    });
+  };
+  const add = (item: Pick<Item, 'name' | 'quantity' | 'category'>) => {
+    const there = shown.items.find((other) => other.bought === null && sameName(other.name, item.name));
+    if (!there) {
+      list.change((now) => addItem(now, Crypto.randomUUID(), Date.now(), item));
+      return true;
+    }
+    // Two people often write the same thing. Whether more is wanted is theirs to say.
+    const quantity = there.quantity + item.quantity;
+    setBar({
+      text: `${there.name} כבר ברשימה`,
+      action: `שינוי ל־${quantity}`,
+      run: () => list.change((now) => editItem(now, there, Date.now(), { quantity })),
+    });
+    return false;
   };
   const row = (item: Item, tint: string) => (
     <ItemRow
       key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops}
       open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)}
-      onTick={() => list.change((now) =>
-        item.bought === null ? buy(now, item, Date.now()) : unbuy(now, item, Date.now(), Crypto.randomUUID()))}
+      onTick={() => tick(item)}
       onEdit={(fields) => list.change((now) => editItem(now, item, Date.now(), fields))}
       onPlace={(place) => list.change((now) => setPlace(now, item.category, place, Date.now()))}
       onRemove={() => remove([item])}
@@ -59,78 +94,82 @@ export function ListScreen({ list, notice, onMenu }: Props) {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 90 }]}
-      >
-        <View style={styles.header}>
-          <Txt accessibilityRole="header" style={styles.title}>רשימת הקניות</Txt>
-          {onMenu && (
-            <Pressable accessibilityRole="button" accessibilityLabel="שיתוף וחשבון" onPress={onMenu} style={styles.menu}>
-              <Icon name="people" />
-            </Pressable>
-          )}
-        </View>
-        {notice && <Txt style={styles.notice}>{notice}</Txt>}
+      {/* The keyboard's space is padding, which the bar below would ignore if it were placed against the outer view. */}
+      <View style={styles.above}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 90 }]}
+        >
+          <View style={styles.header}>
+            <Txt accessibilityRole="header" style={styles.title}>רשימת הקניות</Txt>
+            {onMenu && (
+              <Pressable accessibilityRole="button" accessibilityLabel="שיתוף וחשבון" onPress={onMenu} style={styles.menu}>
+                <Icon name="people" />
+              </Pressable>
+            )}
+          </View>
+          {notice && <Txt style={styles.notice}>{notice}</Txt>}
 
-        <View style={styles.top}>
-          <Composer
-            known={shown.items}
-            onAdd={(item) => list.change((now) => addItem(now, Crypto.randomUUID(), Date.now(), item))}
+          <View style={styles.top}>
+            <Composer
+              known={shown.items}
+              onAdd={add} onWriting={setWriting}
+            />
+          </View>
+          <Spectrum
+            parts={byPlace.map(({ place, items }) => ({ color: placeColor(place, shops), count: items.length }))}
           />
-        </View>
-        <Spectrum
-          parts={byPlace.map(({ place, items }) => ({ color: placeColor(place, shops), count: items.length }))}
-        />
 
-        <View style={styles.body}>
-          {waiting && (
-            <Txt accessibilityLiveRegion="polite" style={styles.waiting}>
-              אין חיבור כרגע. השינויים נשמרו בטלפון ויישלחו כשהחיבור יחזור.
-            </Txt>
-          )}
-          {question && (
-            <View style={styles.question}>
-              <Txt style={styles.questionText}>{`איפה קונים אצלכם ${category(question).name}?`}</Txt>
-              <PlacePicker
-                key={question} shops={shops}
-                onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
-              />
-            </View>
-          )}
-          {byPlace.length === 0 && (
-            <Txt style={styles.empty}>
-              {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, וכל מוצר מגיע למקום שבו קונים אותו.'}
-            </Txt>
-          )}
-          {byPlace.map(({ place, items }) => (
-            <Section key={place ?? ''} title={place ?? 'סופר'} count={items.length} tint={placeColor(place, shops)}>
-              {items.map((item) => row(item, placeColor(place, shops)))}
-            </Section>
-          ))}
-          {bought.length > 0 && (
-            <View>
-              <View style={styles.heading}>
-                <Txt accessibilityRole="header" style={[styles.headingText, { color: color.muted }]}>נקנה</Txt>
-                <Button label="ניקוי" tone="plain" style={styles.clear} accessibilityLabel="ניקוי מה שנקנה" onPress={() => remove(bought)} />
+          <View style={styles.body}>
+            {waiting && (
+              <Txt accessibilityLiveRegion="polite" style={styles.waiting}>
+                אין חיבור כרגע. השינויים נשמרו בטלפון ויישלחו כשהחיבור יחזור.
+              </Txt>
+            )}
+            {/* While the keyboard is up there is little room, and the person is busy writing. */}
+            {question && !writing && (
+              <View style={styles.question}>
+                <Txt style={styles.questionText}>{`איפה קונים אצלכם ${category(question).name}?`}</Txt>
+                <PlacePicker
+                  key={question} shops={shops} example={exampleShop(question)}
+                  onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
+                />
               </View>
-              {bought.map((item) => row(item, color.muted))}
-            </View>
-          )}
-        </View>
-      </ScrollView>
+            )}
+            {byPlace.length === 0 && (
+              <Txt style={styles.empty}>
+                {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, וכל מוצר מגיע למקום שבו קונים אותו.'}
+              </Txt>
+            )}
+            {byPlace.map(({ place, items }) => (
+              <Section key={place ?? ''} title={place ?? 'סופר'} count={items.length} tint={placeColor(place, shops)}>
+                {items.map((item) => row(item, placeColor(place, shops)))}
+              </Section>
+            ))}
+            {bought.length > 0 && (
+              <View>
+                <View style={styles.heading}>
+                  <Txt accessibilityRole="header" style={[styles.headingText, { color: color.muted }]}>נקנה</Txt>
+                  <Button label="ניקוי" tone="plain" style={styles.clear} accessibilityLabel="ניקוי מה שנקנה" onPress={() => remove(bought)} />
+                </View>
+                {bought.map((item) => row(item, color.muted))}
+              </View>
+            )}
+          </View>
+        </ScrollView>
 
-      {removed.length > 0 && (
-        <View style={[styles.undo, { bottom: insets.bottom + 16 }]} accessibilityLiveRegion="polite">
-          <Txt numberOfLines={1} style={styles.undoText}>
-            {removed.length === 1 ? `נמחק: ${removed[0]!.name}` : `נמחקו ${removed.length} מוצרים`}
-          </Txt>
-          <Button
-            label="ביטול" tone="plain" textStyle={{ color: '#FFC27A' }}
-            onPress={() => { list.change((now) => restoreItems(now, removed, Date.now())); setRemoved([]); }}
-          />
-        </View>
-      )}
+        {bar && (
+          <View style={[styles.undo, { bottom: insets.bottom + 16 }]} accessibilityLiveRegion="polite">
+            <Txt numberOfLines={1} style={styles.undoText}>
+              {bar.text}
+            </Txt>
+            <Button
+              label={bar.action} tone="plain" textStyle={{ color: '#FFC27A' }}
+              onPress={() => { bar.run(); setBar(null); }}
+            />
+          </View>
+        )}
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -149,6 +188,7 @@ function Section({ title, count, tint, children }: { title: string; count: numbe
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.cream },
+  above: { flex: 1 },
   page: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: 18 },
   title: { fontFamily: font.title, fontSize: 30, lineHeight: 40 },
