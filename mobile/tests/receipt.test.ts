@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Match } from '@prismart/match';
 import type { Prices } from '../src/shop/prices.ts';
-import { addsUp, answerGap, applyReading, correct, isBarcode, linesToRead } from '../src/trips/receipt.ts';
+import { addsUp, answerGap, applyReading, barcodeOf, correct, linesToRead } from '../src/trips/receipt.ts';
 import type { Reading, ReadLine } from '../src/trips/receipt.ts';
 import { asItems } from '../src/trips/shopping.ts';
 import { finishedTrips, finishTrip, goTo, NO_TRIPS, putLine, tripById } from '../src/trips/trips.ts';
@@ -80,7 +80,7 @@ test('a missing line shows in the sum', () => {
   assert.ok(!addsUp({ ...whole, total: 15 }));
   assert.ok(!addsUp({ ...whole, total: null }));
   assert.ok(!addsUp({ ...whole, complete: false }));
-  assert.ok(isBarcode(MILK) && !isBarcode('123') && !isBarcode(null));
+  assert.deepEqual([MILK, `0${MILK}`, '123', null].map(barcodeOf), [MILK, MILK, null, null]);
 });
 
 const prices = (price: number, promos: Prices['promos'] = []): Prices => ({

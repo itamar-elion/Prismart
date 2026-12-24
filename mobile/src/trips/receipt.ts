@@ -4,6 +4,7 @@ import { toAgorot } from '@prismart/basket';
 import type { Agorot } from '@prismart/basket';
 import { findMatch } from '@prismart/match';
 import type { Match } from '@prismart/match';
+import { isBarcode } from '@prismart/prices/barcode';
 import { guessCategory } from '../list/categories.ts';
 import type { Prices } from '../shop/prices.ts';
 import { extraId, isExtra, putLine, removeLine, setPaidTotal, tripById } from './trips.ts';
@@ -46,7 +47,7 @@ export function applyReading(state: TripsState, id: string, reading: Reading, ma
       id: extraId(id, i), name: name.trim().slice(0, 200) || 'מוצר מהקבלה', quantity: usable(quantity), category: guessCategory(name),
       // After the end, so that the order of the shop is not learned from it.
       tickedAt: (trip.finishedAt ?? now) + 1,
-      code: isBarcode(barcode) ? barcode : null, price: toAgorot(paid), priceFrom: 'receipt', expected: null,
+      code: barcodeOf(barcode), price: toAgorot(paid), priceFrom: 'receipt', expected: null,
       printed: name.trim().slice(0, 200) || null, gap: null,
     }, now);
   });
@@ -61,7 +62,7 @@ const usable = (quantity: number) => (quantity > 0 ? Math.min(9999, Math.max(0.0
 function paidLine(line: TripLine, read: ReadLine[], matches: Match[]): TripLine {
   const price = read.reduce((sum, { paid }) => sum + toAgorot(paid), 0);
   const [first] = read as [ReadLine];
-  const barcode = isBarcode(first.barcode) && read.every((one) => one.barcode === first.barcode) ? first.barcode : null;
+  const barcode = read.every((one) => one.barcode === first.barcode) ? barcodeOf(first.barcode) : null;
   const paid: TripLine = { ...line, price, priceFrom: 'receipt', printed: first.name.trim().slice(0, 200) || null, gap: null };
   if (!line.expected) return { ...paid, code: line.code ?? barcode };
 
@@ -89,11 +90,10 @@ function reason(price: Agorot, { promo, regular }: Expected, sameProduct: boolea
   return sameProduct && !promo ? 'price' : 'ask';
 }
 
-/** A number whose last digit is right. It catches most digits that were misread. */
-export function isBarcode(value: string | null): value is string {
-  if (!value || !/^(\d{8}|\d{12,14})$/.test(value)) return false;
-  const digits = [...value].reverse().map(Number);
-  return digits.reduce((sum, digit, i) => sum + digit * (i % 2 ? 3 : 1), 0) % 10 === 0;
+/** As the chains' files write it, or null for a number that can't be a barcode, such as one that was misread. */
+export function barcodeOf(printed: string | null): string | null {
+  const code = (printed ?? '').trim().replace(/^0+/, '');
+  return isBarcode(code) ? code : null;
 }
 
 /** What a person answered, or what they say was really paid. */
