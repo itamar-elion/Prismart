@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PressableProps, StyleProp, TextInputProps, TextProps, TextStyle, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -16,7 +16,9 @@ export function Txt({ style, ...props }: TextProps) {
   return <Text {...props} style={[styles.text, style]} />;
 }
 
-export function Field({ style, ...props }: TextInputProps) {
+export type FieldRef = ComponentRef<typeof TextInput>;
+
+export function Field({ style, ...props }: TextInputProps & { ref?: Ref<FieldRef> }) {
   return (
     <TextInput
       placeholderTextColor={color.muted} cursorColor={color.violet} selectionColor={color.violet}
@@ -93,7 +95,8 @@ const styles = StyleSheet.create({
   text: { fontFamily: font.text, fontSize: 17, lineHeight: 24, color: color.ink, textAlign: 'start', writingDirection: 'rtl' },
   field: {
     minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card,
-    paddingHorizontal: 14, fontFamily: font.text, fontSize: 17, color: color.ink, textAlign: 'start', writingDirection: 'rtl',
+    // Not 'start': on iOS an input isn't told which way it runs, so there 'start' is the left (RCTAttributedTextUtils).
+    paddingHorizontal: 14, fontFamily: font.text, fontSize: 17, color: color.ink, textAlign: 'right', writingDirection: 'rtl',
   },
   button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   full: { backgroundColor: color.violet },

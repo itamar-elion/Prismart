@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { category } from '../list/categories.ts';
+import { category, exampleShop } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
 import { Button, Field, Icon, Stepper, Txt } from './basics.tsx';
 import { CategoryChips } from './Composer.tsx';
@@ -51,8 +51,9 @@ export function ItemRow({ item, tint, place, shops, open, onToggle, onTick, onEd
           </View>
           <CategoryChips selected={category(item.category).key} onSelect={(key) => onEdit({ category: key })} />
           <Txt style={styles.question}>{`איפה קונים ${category(item.category).name}?`}</Txt>
-          <PlacePicker shops={shops} place={place} onChoose={onPlace} />
-          <Button label="מחיקה" tone="plain" textStyle={{ color: color.tomato }} style={styles.remove} onPress={onRemove} />
+          <PlacePicker shops={shops} place={place} example={exampleShop(item.category)} onChoose={onPlace} />
+          <Txt style={styles.scope}>הבחירה חלה על כל המוצרים בקטגוריה.</Txt>
+          <Button label="מחיקה" tone="plain" textStyle={{ color: color.danger }} style={styles.remove} onPress={onRemove} />
         </View>
       )}
     </View>
@@ -83,5 +84,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   field: { flex: 1, minWidth: 0 },
   question: { fontFamily: font.label, fontSize: 16 },
+  scope: { fontSize: 15, lineHeight: 21, color: color.muted },
   remove: { alignSelf: 'flex-start', paddingHorizontal: 4 },
 });
