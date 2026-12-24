@@ -29,6 +29,9 @@ Read the price and promotion files the chains must publish by law, every morning
 - The first time an item is added, offer three or four real products. The choice is kept. "Any brand" is a choice too.
 - Chains are joined by barcode. Private labels have no shared barcode, so they count only under "any brand".
 - **Done when** 100 products the household buys are matched, each with a price in at least two chains.
+- Built in `packages/match` and shown in the list once prices are loaded; until then nothing asks. Tested only on invented
+  product names (`packages/match/tests/catalogue.ts`): check it on the first real day of prices. "Any brand" joins only
+  products whose names say the same kind and size, so it leaves some out. No product photos.
 
 ## 4. Where to shop
 
