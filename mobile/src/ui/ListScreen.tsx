@@ -94,79 +94,82 @@ export function ListScreen({ list, notice, onMenu }: Props) {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 90 }]}
-      >
-        <View style={styles.header}>
-          <Txt accessibilityRole="header" style={styles.title}>רשימת הקניות</Txt>
-          {onMenu && (
-            <Pressable accessibilityRole="button" accessibilityLabel="שיתוף וחשבון" onPress={onMenu} style={styles.menu}>
-              <Icon name="people" />
-            </Pressable>
-          )}
-        </View>
-        {notice && <Txt style={styles.notice}>{notice}</Txt>}
+      {/* The keyboard's space is padding, which the bar below would ignore if it were placed against the outer view. */}
+      <View style={styles.above}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 90 }]}
+        >
+          <View style={styles.header}>
+            <Txt accessibilityRole="header" style={styles.title}>רשימת הקניות</Txt>
+            {onMenu && (
+              <Pressable accessibilityRole="button" accessibilityLabel="שיתוף וחשבון" onPress={onMenu} style={styles.menu}>
+                <Icon name="people" />
+              </Pressable>
+            )}
+          </View>
+          {notice && <Txt style={styles.notice}>{notice}</Txt>}
 
-        <View style={styles.top}>
-          <Composer
-            known={shown.items}
-            onAdd={add} onWriting={setWriting}
+          <View style={styles.top}>
+            <Composer
+              known={shown.items}
+              onAdd={add} onWriting={setWriting}
+            />
+          </View>
+          <Spectrum
+            parts={byPlace.map(({ place, items }) => ({ color: placeColor(place, shops), count: items.length }))}
           />
-        </View>
-        <Spectrum
-          parts={byPlace.map(({ place, items }) => ({ color: placeColor(place, shops), count: items.length }))}
-        />
 
-        <View style={styles.body}>
-          {waiting && (
-            <Txt accessibilityLiveRegion="polite" style={styles.waiting}>
-              אין חיבור כרגע. השינויים נשמרו בטלפון ויישלחו כשהחיבור יחזור.
-            </Txt>
-          )}
-          {/* While the keyboard is up there is little room, and the person is busy writing. */}
-          {question && !writing && (
-            <View style={styles.question}>
-              <Txt style={styles.questionText}>{`איפה קונים אצלכם ${category(question).name}?`}</Txt>
-              <PlacePicker
-                key={question} shops={shops} example={exampleShop(question)}
-                onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
-              />
-            </View>
-          )}
-          {byPlace.length === 0 && (
-            <Txt style={styles.empty}>
-              {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, וכל מוצר מגיע למקום שבו קונים אותו.'}
-            </Txt>
-          )}
-          {byPlace.map(({ place, items }) => (
-            <Section key={place ?? ''} title={place ?? 'סופר'} count={items.length} tint={placeColor(place, shops)}>
-              {items.map((item) => row(item, placeColor(place, shops)))}
-            </Section>
-          ))}
-          {bought.length > 0 && (
-            <View>
-              <View style={styles.heading}>
-                <Txt accessibilityRole="header" style={[styles.headingText, { color: color.muted }]}>נקנה</Txt>
-                <Button label="ניקוי" tone="plain" style={styles.clear} accessibilityLabel="ניקוי מה שנקנה" onPress={() => remove(bought)} />
+          <View style={styles.body}>
+            {waiting && (
+              <Txt accessibilityLiveRegion="polite" style={styles.waiting}>
+                אין חיבור כרגע. השינויים נשמרו בטלפון ויישלחו כשהחיבור יחזור.
+              </Txt>
+            )}
+            {/* While the keyboard is up there is little room, and the person is busy writing. */}
+            {question && !writing && (
+              <View style={styles.question}>
+                <Txt style={styles.questionText}>{`איפה קונים אצלכם ${category(question).name}?`}</Txt>
+                <PlacePicker
+                  key={question} shops={shops} example={exampleShop(question)}
+                  onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
+                />
               </View>
-              {bought.map((item) => row(item, color.muted))}
-            </View>
-          )}
-        </View>
-      </ScrollView>
+            )}
+            {byPlace.length === 0 && (
+              <Txt style={styles.empty}>
+                {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, וכל מוצר מגיע למקום שבו קונים אותו.'}
+              </Txt>
+            )}
+            {byPlace.map(({ place, items }) => (
+              <Section key={place ?? ''} title={place ?? 'סופר'} count={items.length} tint={placeColor(place, shops)}>
+                {items.map((item) => row(item, placeColor(place, shops)))}
+              </Section>
+            ))}
+            {bought.length > 0 && (
+              <View>
+                <View style={styles.heading}>
+                  <Txt accessibilityRole="header" style={[styles.headingText, { color: color.muted }]}>נקנה</Txt>
+                  <Button label="ניקוי" tone="plain" style={styles.clear} accessibilityLabel="ניקוי מה שנקנה" onPress={() => remove(bought)} />
+                </View>
+                {bought.map((item) => row(item, color.muted))}
+              </View>
+            )}
+          </View>
+        </ScrollView>
 
-      {bar && (
-        <View style={[styles.undo, { bottom: insets.bottom + 16 }]} accessibilityLiveRegion="polite">
-          <Txt numberOfLines={1} style={styles.undoText}>
-            {bar.text}
-          </Txt>
-          <Button
-            label={bar.action} tone="plain" textStyle={{ color: '#FFC27A' }}
-            onPress={() => { bar.run(); setBar(null); }}
-          />
-        </View>
-      )}
+        {bar && (
+          <View style={[styles.undo, { bottom: insets.bottom + 16 }]} accessibilityLiveRegion="polite">
+            <Txt numberOfLines={1} style={styles.undoText}>
+              {bar.text}
+            </Txt>
+            <Button
+              label={bar.action} tone="plain" textStyle={{ color: '#FFC27A' }}
+              onPress={() => { bar.run(); setBar(null); }}
+            />
+          </View>
+        )}
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -185,6 +188,7 @@ function Section({ title, count, tint, children }: { title: string; count: numbe
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.cream },
+  above: { flex: 1 },
   page: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: 18 },
   title: { fontFamily: font.title, fontSize: 30, lineHeight: 40 },
