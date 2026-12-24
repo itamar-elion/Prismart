@@ -301,7 +301,7 @@ export class Picked {
     this.totals = branch.levels.map(() => 0);
     this.eligible = branch.levels.map(() => branch.shelf.benefits.map(() => 0));
     this.now = branch.levels.map((level) => level.groups.map(() => NOTHING));
-    for (const line of lines) this.toggle(line);
+    this.toggleAll([...lines]);
   }
 
   toggle(line: number): void {
@@ -322,6 +322,26 @@ export class Picked {
       this.totals[l]! += cost.total - old.total;
       const eligible = this.eligible[l]!;
       for (let b = 0; b < eligible.length; b++) eligible[b]! += (cost.eligible[b] ?? 0) - (old.eligible[b] ?? 0);
+    }
+  }
+
+  /** The same for many lines at once: each group is priced once, and not again after every line. */
+  toggleAll(lines: readonly number[]): void {
+    if (lines.length < 2) { if (lines.length) this.toggle(lines[0]!); return; }
+    for (const line of lines) {
+      this.has[line] = !this.has[line];
+      this.count += this.has[line] ? 1 : -1;
+    }
+    for (let l = 0; l < this.totals.length; l++) {
+      const level = this.branch.levels[l]!;
+      const now = this.now[l]!;
+      const eligible = this.eligible[l]!;
+      for (const at of new Set(lines.map((line) => level.groupOf[line]!))) {
+        const old = now[at]!;
+        const cost = (now[at] = this.costOf(level, level.groups[at]!));
+        this.totals[l]! += cost.total - old.total;
+        for (let b = 0; b < eligible.length; b++) eligible[b]! += (cost.eligible[b] ?? 0) - (old.eligible[b] ?? 0);
+      }
     }
   }
 

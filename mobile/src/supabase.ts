@@ -37,3 +37,10 @@ if (supabase && Platform.OS !== 'web') {
     else supabase.auth.stopAutoRefresh();
   });
 }
+
+/** With bad reception a request can hang for minutes. (React Native has no AbortSignal.timeout.) */
+export function timeout(ms: number): AbortSignal {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), ms);
+  return stop.signal;
+}

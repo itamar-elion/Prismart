@@ -4,8 +4,14 @@ import type { Benefit, Household } from '@prismart/basket';
 
 export type Kosher = 'any' | 'kosher' | 'mehadrin';
 
-/** A discount the household has at one chain. `cap` is the most it gives in a month, in shekels. */
-export type OwnBenefit = Pick<Benefit, 'id' | 'chain' | 'off' | 'shownOn'> & { cap: number | null };
+/** A discount the household has at one chain. `cap` is the most it gives in a month, `min` the least purchase, in shekels. */
+export type OwnBenefit = Pick<Benefit, 'id' | 'chain' | 'off' | 'shownOn'> & { cap: number | null; min: number | null };
+
+/** A place the household never goes to: a whole chain by its key, or one branch by its id, '<chain>:<store id>'. */
+export type Away = { id: string; name: string };
+
+/** An accepted split of the supermarket's items into two stops. `moved` are the items bought at the second. */
+export type Trip = { main: string; second: string; moved: string[] };
 
 /** Each choice and what it holds. The migration's checked_setting accepts the same. */
 export type Values = {
@@ -18,9 +24,9 @@ export type Values = {
   area: string;
 };
 
-export type Settings = Values & { benefits: OwnBenefit[] };
+export type Settings = Values & { benefits: OwnBenefit[]; away: Away[]; trip: Trip | null };
 
-/** `value: null` is a benefit that was removed. */
+/** `value: null` is something that was taken back: a benefit, a hidden place, a split. */
 export type Choice = { key: string; value: unknown; at: number };
 export type SettingsState = { saved: Choice[]; queue: Choice[] };
 
@@ -29,6 +35,8 @@ export const NOTHING_SET: SettingsState = { saved: [], queue: [] };
 export const MAX_AMOUNT = 10_000;
 const MAX_SENT = 200;
 const BENEFIT = 'benefit:';
+const AWAY = 'away:';
+const TRIP = 'trip';
 
 /** For whoever never allows a second stop. Not Infinity, which JSON turns into null. */
 const NEVER = 1_000_000;
@@ -50,10 +58,19 @@ const VALID: { [K in keyof Values]: (value: unknown) => boolean } = {
 
 function toBenefit({ key, value }: Choice): OwnBenefit[] {
   if (!key.startsWith(BENEFIT) || typeof value !== 'object' || value === null) return [];
-  const { chain, off, cap, shownOn } = value as Partial<OwnBenefit> & { off?: { percent?: unknown; amount?: unknown } };
+  const { chain, off, cap, min, shownOn } = value as Partial<OwnBenefit> & { off?: { percent?: unknown; amount?: unknown } };
   const known = upTo(100, off?.percent) || upTo(MAX_AMOUNT, off?.amount);
   if (!chain || !off || !known || (shownOn !== 'receipt' && shownOn !== 'card')) return [];
-  return [{ id: key.slice(BENEFIT.length), chain, off, cap: cap ?? null, shownOn }];
+  return [{ id: key.slice(BENEFIT.length), chain, off, cap: cap ?? null, min: min ?? null, shownOn }];
+}
+
+function toAway({ key, value }: Choice): Away[] {
+  return key.startsWith(AWAY) && typeof value === 'string' ? [{ id: key.slice(AWAY.length), name: value }] : [];
+}
+
+function toTrip(value: unknown): Trip | null {
+  const { main, second, moved } = (value ?? {}) as Partial<Trip>;
+  return typeof main === 'string' && typeof second === 'string' && Array.isArray(moved) ? { main, second, moved } : null;
 }
 
 /** The settings to show and to use. A choice that a newer version of the app made and this one can't read is left out. */
@@ -66,6 +83,8 @@ export function settingsOf(state: SettingsState): Settings {
   return {
     kosher: read('kosher'), secondStop: read('secondStop'), leastSaving: read('leastSaving'), area: read('area'),
     benefits: [...all.values()].flatMap(toBenefit).sort((a, b) => a.chain.localeCompare(b.chain) || a.id.localeCompare(b.id)),
+    away: [...all.values()].flatMap(toAway).sort((a, b) => a.name.localeCompare(b.name, 'he') || a.id.localeCompare(b.id)),
+    trip: toTrip(all.get(TRIP)?.value),
   };
 }
 
@@ -89,13 +108,32 @@ export function removeBenefit(state: SettingsState, id: string, now: number): Se
   return push(state, BENEFIT + id, null, now);
 }
 
+/** Leaves a chain or a branch out of every answer. */
+export function hidePlace(state: SettingsState, { id, name }: Away, now: number): SettingsState {
+  return push(state, AWAY + id, name.trim().slice(0, 120), now);
+}
+
+export function showPlace(state: SettingsState, id: string, now: number): SettingsState {
+  return push(state, AWAY + id, null, now);
+}
+
+export function isAway(away: Away[], { id, chain }: { id: string; chain: string }): boolean {
+  return away.some((place) => place.id === id || place.id === chain);
+}
+
+/** Accepts a split for the whole household, or takes it back. */
+export function setTrip(state: SettingsState, trip: Trip | null, now: number): SettingsState {
+  return push(state, TRIP, trip, now);
+}
+
 /** What packages/basket needs. What a monthly cap already gave is not known yet, so the whole of it counts as left. */
 export function forBasket({ benefits, secondStop, leastSaving }: Settings): { household: Household; threshold: number } {
   return {
     household: {
       clubs: [],
-      benefits: benefits.map(({ cap, ...benefit }) => (
-        cap === null ? benefit : { ...benefit, monthlyCap: { amount: cap, used: 0 } })),
+      benefits: benefits.map(({ cap, min, ...benefit }) => ({
+        ...benefit, ...(cap !== null && { monthlyCap: { amount: cap, used: 0 } }), ...(min !== null && { minPurchase: min }),
+      })),
     },
     threshold: secondStop ? leastSaving : NEVER,
   };

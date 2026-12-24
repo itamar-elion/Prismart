@@ -8,6 +8,7 @@ import { choose, settingsOf } from '../settings/settings.ts';
 import type { Kosher, Settings } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
 import { Button, Field, Icon, Txt } from './basics.tsx';
+import { AwayPlaces } from './AwayPlaces.tsx';
 import { Benefits } from './Benefits.tsx';
 import { Choices } from './Choices.tsx';
 import { Sources } from './Sources.tsx';
@@ -62,7 +63,7 @@ export function SettingsScreen({ settings, list, nearby, onClose, onAccount }: P
               <Txt style={styles.hint}>כדי למצוא חנויות בסביבה. מספיק שכונה או עיר, בלי כתובת.</Txt>
             </Group>
 
-            <Group title="איפה משתלם לקנות" hint="החישוב עוד לא באפליקציה. הוא יתחשב במה שנבחר כאן.">
+            <Group title="איפה משתלם לקנות" hint="לפי זה מחושב איפה כדאי לקנות את הרשימה.">
               <Txt style={styles.label}>הנחות של מועדונים וכרטיסים</Txt>
               <Benefits benefits={now.benefits} change={settings.change} />
               <View style={styles.row}>
@@ -80,6 +81,12 @@ export function SettingsScreen({ settings, list, nearby, onClose, onAccount }: P
                     label="חיסכון מינימלי" options={savings.map((value) => ({ value, label: `${value} ₪` }))}
                     value={now.leastSaving} onChoose={(value) => set('leastSaving', value)}
                   />
+                </>
+              )}
+              {now.away.length > 0 && (
+                <>
+                  <Txt style={styles.label}>לא קונים שם</Txt>
+                  <AwayPlaces away={now.away} change={settings.change} />
                 </>
               )}
             </Group>

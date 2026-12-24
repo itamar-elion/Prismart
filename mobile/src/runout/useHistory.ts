@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import type { ListStore } from '../list/store.ts';
 import { historyKey, LOCAL_HISTORY, storage } from '../storage.ts';
+import { timeout } from '../supabase.ts';
 import type { Supabase } from '../supabase.ts';
 import { openHistory } from './store.ts';
 import type { HistoryStore, Remote } from './store.ts';
@@ -9,13 +10,6 @@ import type { Dismissal, Purchase } from './suggest.ts';
 
 const TIMEOUT_MS = 15_000;
 const PAGE = 500; // the API returns at most a thousand rows
-
-/** With bad reception a request can hang for minutes. (React Native has no AbortSignal.timeout.) */
-function timeout(ms: number): AbortSignal {
-  const stop = new AbortController();
-  setTimeout(() => stop.abort(), ms);
-  return stop.signal;
-}
 
 function remoteFor(supabase: Supabase, home: string): Remote {
   return {

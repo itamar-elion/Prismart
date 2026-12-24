@@ -21,7 +21,7 @@ export type PlaceSource = {
   locate: (area: string) => Promise<Point | null>;
   /** The shops that sell a category, around a point. */
   search: (category: string, around: Point) => Promise<Place[]>;
-  /** The supermarket of the coming trip. The app doesn't know it before part 4 is connected, so only the samples have one. */
+  /** The supermarket of the coming trip. Branches have no coordinates yet, so only the samples have one. */
   trip?: Point;
 };
 
