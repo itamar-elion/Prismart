@@ -37,6 +37,9 @@ Read the price and promotion files the chains must publish by law, every morning
   never more than one extra stop.
 - **Done when** the estimate for a real trip is within a few percent of the receipt.
 
+- Built in `packages/basket`, not yet connected to the app. Known gap: limits such as "up to 2 per customer" are not
+  read from the promotion files yet, so an estimate can come out too low.
+
 ## Later
 
 Guessing what ran out, reading receipts and learning from the gaps, prices from small shops, banners.
