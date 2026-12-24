@@ -10,6 +10,7 @@ import { useHome } from './home.ts';
 import type { ListStore } from './list/store.ts';
 import { useList } from './list/useList.ts';
 import { useProducts } from './match/useProducts.ts';
+import { useNearby } from './nearby/useNearby.ts';
 import { useHistory } from './runout/useHistory.ts';
 import { useSettings } from './settings/useSettings.ts';
 import { supabase } from './supabase.ts';
@@ -37,9 +38,10 @@ function PhoneOnly() {
   const list = useList(null);
   const history = useHistory(list, null);
   const settings = useSettings(null);
+  const nearby = useNearby(settings);
   const [open, setOpen] = useState(false);
-  if (open && list && settings) return <SettingsScreen settings={settings} list={list} onClose={() => setOpen(false)} />;
-  return list && <ListScreen list={list} history={history} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
+  if (open && list && settings) return <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} />;
+  return list && <ListScreen list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
 }
 
 function Account({ supabase }: { supabase: Supabase }) {
@@ -78,6 +80,7 @@ type SharedProps = {
 function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: SharedProps) {
   const list = useList({ supabase, user, home });
   const settings = useSettings({ supabase, user, home });
+  const nearby = useNearby(settings);
   const products = useProducts(supabase);
   const history = useHistory(list, { supabase, user, home });
   const [menu, setMenu] = useState(false);
@@ -85,10 +88,10 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
   return (
     <>
       {open && list && settings
-        ? <SettingsScreen settings={settings} list={list} onClose={() => setOpen(false)} onAccount={() => setMenu(true)} />
+        ? <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} onAccount={() => setMenu(true)} />
         : list && (
           <ListScreen
-            list={list} products={products} history={history} onSettings={() => setOpen(true)} onMenu={() => setMenu(true)}
+            list={list} products={products} history={history} nearby={nearby} onSettings={() => setOpen(true)} onMenu={() => setMenu(true)}
           />
         )}
       {list && <DeniedWatch list={list} onDenied={onDenied} />}

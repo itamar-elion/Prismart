@@ -13,6 +13,7 @@ import type { ListStore } from '../list/store.ts';
 import { toMatch } from '../match/products.ts';
 import type { Products } from '../match/products.ts';
 import { useQuestion } from '../match/useProducts.ts';
+import type { Nearby } from '../nearby/useNearby.ts';
 import type { HistoryStore } from '../runout/store.ts';
 import { Button, Icon, Txt } from './basics.tsx';
 import { Composer } from './Composer.tsx';
@@ -31,12 +32,13 @@ type Props = {
   /** null: no prices to choose from. */
   products?: Products | null;
   history: HistoryStore | null;
+  nearby: Nearby | null;
   notice?: string;
   onMenu?: () => void;
   onSettings?: () => void;
 };
 
-export function ListScreen({ list, products = null, history, notice, onMenu, onSettings }: Props) {
+export function ListScreen({ list, products = null, history, nearby, notice, onMenu, onSettings }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
@@ -105,7 +107,7 @@ export function ListScreen({ list, products = null, history, notice, onMenu, onS
   };
   const row = (item: Item, tint: string) => (
     <ItemRow
-      key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops}
+      key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops} nearby={nearby}
       open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)}
       product={products && placeOf(shown.places, item.category) === null && (
         <ProductLine
@@ -161,7 +163,7 @@ export function ListScreen({ list, products = null, history, notice, onMenu, onS
               <View style={styles.question}>
                 <Txt style={styles.questionText}>{`איפה קונים אצלכם ${category(question).name}?`}</Txt>
                 <PlacePicker
-                  key={question} shops={shops} example={exampleShop(question)}
+                  key={question} category={question} shops={shops} nearby={nearby} example={exampleShop(question)}
                   onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
                 />
               </View>

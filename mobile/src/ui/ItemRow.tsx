@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { category, exampleShop } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
+import type { Nearby } from '../nearby/useNearby.ts';
 import { Button, Field, Icon, Stepper, Txt } from './basics.tsx';
 import { CategoryChips } from './Composer.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
@@ -13,6 +14,7 @@ type Props = {
   tint: string;
   place: string | null;
   shops: string[];
+  nearby: Nearby | null;
   open: boolean;
   /** Which product it is, when there are prices to choose from. */
   product?: ReactNode;
@@ -23,7 +25,7 @@ type Props = {
   onRemove: () => void;
 };
 
-export function ItemRow({ item, tint, place, shops, open, product, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
+export function ItemRow({ item, tint, place, shops, nearby, open, product, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
   const bought = item.bought !== null;
   const amount = item.quantity === 1 ? '' : `, כמות ${item.quantity}`;
   return (
@@ -55,7 +57,10 @@ export function ItemRow({ item, tint, place, shops, open, product, onToggle, onT
           {product}
           <CategoryChips selected={category(item.category).key} onSelect={(key) => onEdit({ category: key })} />
           <Txt style={styles.question}>{`איפה קונים ${category(item.category).name}?`}</Txt>
-          <PlacePicker shops={shops} place={place} example={exampleShop(item.category)} onChoose={onPlace} />
+          <PlacePicker
+            key={item.category} category={item.category} shops={shops} nearby={nearby} place={place}
+            example={exampleShop(item.category)} onChoose={onPlace}
+          />
           <Txt style={styles.scope}>הבחירה חלה על כל המוצרים בקטגוריה.</Txt>
           <Button label="מחיקה" tone="plain" textStyle={{ color: color.danger }} style={styles.remove} onPress={onRemove} />
         </View>

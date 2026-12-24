@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { Nearby } from '../nearby/useNearby.ts';
 import { Button, Chip, Field } from './basics.tsx';
+import { NearbyPlaces } from './NearbyPlaces.tsx';
 
 type Props = {
+  category: string;
   shops: string[];
+  /** null: there is nowhere to look for shops. */
+  nearby: Nearby | null;
   /** undefined: nothing chosen yet. */
   place?: string | null;
   /** An example of a shop name, for the category in question. */
@@ -12,9 +17,12 @@ type Props = {
 };
 
 /** "In the supermarket" or one named shop. */
-export function PlacePicker({ shops, place, example = 'המעדנייה', onChoose }: Props) {
+export function PlacePicker({ category, shops, nearby, place, example = 'המעדנייה', onChoose }: Props) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
+  // Offered by itself only to whoever was never asked. After that, on request.
+  const [looking, setLooking] = useState(place === undefined);
+  const around = nearby?.has(category) ? nearby : null;
   const save = () => {
     if (!name.trim()) return;
     onChoose(name);
@@ -31,7 +39,6 @@ export function PlacePicker({ shops, place, example = 'המעדנייה', onChoo
         ))}
         <Chip label={shops.length ? 'חנות אחרת' : 'בחנות קבועה'} selected={naming} onPress={() => setNaming(!naming)} />
       </View>
-      {/* Suggestions of places nearby belong here, for every place where a shop is chosen. */}
       {naming && (
         <View style={styles.row}>
           <Field
@@ -40,6 +47,18 @@ export function PlacePicker({ shops, place, example = 'המעדנייה', onChoo
           />
           <Button label="שמירה" disabled={!name.trim()} onPress={save} />
         </View>
+      )}
+      {around && place !== undefined && (
+        <Button
+          label={looking ? 'סגירת המקומות בסביבה' : place ? 'מקומות אחרים בסביבה' : 'מקומות בסביבה'} tone="plain"
+          aria-expanded={looking} style={styles.look} onPress={() => setLooking(!looking)}
+        />
+      )}
+      {around && looking && (
+        <NearbyPlaces
+          nearby={around} category={category} place={place}
+          onChoose={(shop) => { setNaming(false); setLooking(false); onChoose(shop); }}
+        />
       )}
     </View>
   );
@@ -50,4 +69,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', gap: 8 },
   field: { flex: 1, minWidth: 0 },
+  look: { alignSelf: 'flex-start', paddingHorizontal: 4 },
 });
