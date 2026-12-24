@@ -1,6 +1,8 @@
 // The list as a phone holds it: what the server last said, and the changes it has not confirmed yet. Everything here is
 // pure, so that working offline can be tested without a phone.
 
+import { findMatch, itemKey, keyFor } from '@prismart/match';
+import type { Choice, Match } from '@prismart/match';
 import type { CategoryKey } from './categories.ts';
 
 export type Fields = {
@@ -22,14 +24,20 @@ export type PlaceRule = { category: string; place: string | null; at: number };
 
 export type Change =
   | { kind: 'item'; id: string; at: number; fields: Partial<Fields> }
-  | { kind: 'place'; category: string; place: string | null; at: number };
+  | { kind: 'place'; category: string; place: string | null; at: number }
+  | { kind: 'match'; name: string; choice: Choice | null; at: number };
 
 /** What sync_list returns. */
-export type Snapshot = { items: Item[]; places: PlaceRule[] };
+export type Snapshot = {
+  items: Item[];
+  places: PlaceRule[];
+  /** Which product a name means in this household. */
+  matches: Match[];
+};
 
 export type ListState = Snapshot & { queue: Change[] };
 
-export const EMPTY: ListState = { items: [], places: [], queue: [] };
+export const EMPTY: ListState = { items: [], places: [], matches: [], queue: [] };
 export const MAX_SENT = 200;
 
 /** Unticking something bought longer ago than this means it is needed again, not that it was ticked by mistake. */
@@ -39,10 +47,16 @@ const MISTAKE_MS = 6 * 60 * 60 * 1000;
 export function view(state: ListState): Snapshot {
   const items = new Map(state.items.map((item) => [item.id, item]));
   const places = new Map(state.places.map((rule) => [rule.category, rule]));
+  const matches = new Map(state.matches.map((match) => [match.name, match]));
   for (const change of state.queue) {
     if (change.kind === 'place') {
       const { category, place, at } = change;
       if (at >= (places.get(category)?.at ?? 0)) places.set(category, { category, place, at });
+      continue;
+    }
+    if (change.kind === 'match') {
+      const { name, choice, at } = change;
+      if (at >= (matches.get(name)?.at ?? 0)) matches.set(name, { name, choice, at });
       continue;
     }
     const { id, at, fields } = change;
@@ -61,7 +75,7 @@ export function view(state: ListState): Snapshot {
     if (deleted) items.delete(id);
     else items.set(id, item);
   }
-  return { items: [...items.values()], places: [...places.values()] };
+  return { items: [...items.values()], places: [...places.values()], matches: [...matches.values()] };
 }
 
 /** Later than anything known about the item, even when this phone's clock runs behind the others. */
@@ -121,6 +135,15 @@ export function setPlace(state: ListState, category: string, place: string | nul
   return push(state, { kind: 'place', category, place: place?.trim().slice(0, 60) || null, at });
 }
 
+/** Keeps which product a name means. `null` is "not now": nobody is asked about it again. */
+export function setMatch(state: ListState, name: string, choice: Choice | null, now: number): ListState {
+  const { matches } = view(state);
+  const key = choice ? keyFor(name, choice.byWeight) : findMatch(matches, name)?.name ?? itemKey(name);
+  if (!key) return state;
+  const known = matches.find((match) => match.name === key);
+  return push(state, { kind: 'match', name: key, choice, at: Math.max(now, (known?.at ?? 0) + 1) });
+}
+
 /** The next changes to send. They stay in the queue until `confirm`, so a lost answer only means sending them again. */
 export function toSend(state: ListState): Change[] {
   return state.queue.slice(0, MAX_SENT);
@@ -128,7 +151,8 @@ export function toSend(state: ListState): Change[] {
 
 /** The server applied the first `sent` changes and answered with its list. Changes made meanwhile stay queued. */
 export function confirm(state: ListState, sent: number, snapshot: Snapshot): ListState {
-  return { items: snapshot.items, places: snapshot.places, queue: state.queue.slice(sent) };
+  // A database without the latest migration sends no matches.
+  return { items: snapshot.items, places: snapshot.places, matches: snapshot.matches ?? [], queue: state.queue.slice(sent) };
 }
 
 /** For a list with no server: the changes become the list itself instead of waiting to be sent. */
@@ -138,12 +162,13 @@ export function keepHere(state: ListState): ListState {
 
 /** Turns a list that was kept on this phone into changes for a household that was just opened. */
 export function carryOver(local: ListState): ListState {
-  const { items, places } = view(local);
+  const { items, places, matches } = view(local);
   return {
     ...EMPTY,
     queue: [
       ...restoreItems(EMPTY, items, 0).queue,
       ...places.map((rule): Change => ({ kind: 'place', ...rule })),
+      ...matches.map((match): Change => ({ kind: 'match', ...match })),
     ],
   };
 }
@@ -151,8 +176,9 @@ export function carryOver(local: ListState): ListState {
 /** Reads what was saved on the phone. Damaged storage gives an empty list, which the server then fills. */
 export function restore(saved: string | null): ListState {
   try {
-    const { items, places, queue } = JSON.parse(saved ?? '') as ListState;
-    if (Array.isArray(items) && Array.isArray(places) && Array.isArray(queue)) return { items, places, queue };
+    // A list saved by an earlier version has no matches.
+    const { items, places, matches = [], queue } = JSON.parse(saved ?? '') as ListState;
+    if ([items, places, matches, queue].every(Array.isArray)) return { items, places, matches, queue };
   } catch {
     // fall through
   }

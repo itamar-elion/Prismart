@@ -1,3 +1,5 @@
+import { findMatch } from '@prismart/match';
+import type { Choice } from '@prismart/match';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
@@ -5,26 +7,38 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { category, exampleShop, sameName } from '../list/categories.ts';
 import { boughtItems, groups, placeOf, shops as namedShops, unanswered } from '../list/groups.ts';
-import { addItem, buy, editItem, removeItems, restoreItems, setPlace, unbuy, view } from '../list/list.ts';
+import { addItem, buy, editItem, removeItems, restoreItems, setMatch, setPlace, unbuy, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
 import type { ListStore } from '../list/store.ts';
+import { toMatch } from '../match/products.ts';
+import type { Products } from '../match/products.ts';
+import { useQuestion } from '../match/useProducts.ts';
 import { Button, Icon, Txt } from './basics.tsx';
 import { Composer } from './Composer.tsx';
 import { ItemRow } from './ItemRow.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
+import { ProductLine, ProductQuestion } from './ProductPicker.tsx';
 import { Spectrum } from './Spectrum.tsx';
 import { color, font, placeColor } from './theme.ts';
 
 const BAR_MS = 6000;
 
-type Props = { list: ListStore; notice?: string; onMenu?: () => void };
+type Props = {
+  list: ListStore;
+  /** null: no prices to choose from. */
+  products?: Products | null;
+  notice?: string;
+  onMenu?: () => void;
+};
 
-export function ListScreen({ list, notice, onMenu }: Props) {
+export function ListScreen({ list, products = null, notice, onMenu }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
   const [bar, setBar] = useState<{ text: string; action: string; run: () => void } | null>(null);
   const [writing, setWriting] = useState(false);
   const insets = useSafeAreaInsets();
+  const shown = view(state);
+  const which = useQuestion(products, toMatch(shown));
 
   useEffect(() => {
     if (!bar) return;
@@ -34,7 +48,6 @@ export function ListScreen({ list, notice, onMenu }: Props) {
 
   if (!ready) return <View style={styles.screen} />;
 
-  const shown = view(state);
   const byPlace = groups(shown);
   const bought = boughtItems(shown);
   const shops = namedShops(shown.places);
@@ -81,10 +94,19 @@ export function ListScreen({ list, notice, onMenu }: Props) {
     });
     return false;
   };
+  const match = (item: Item, choice: Choice | null) => {
+    list.change((now) => setMatch(now, item.name, choice, Date.now()));
+    if (choice) setBar({ text: `${item.name}: ${choice.label}`, action: 'שינוי', run: () => setOpen(item.id) });
+  };
   const row = (item: Item, tint: string) => (
     <ItemRow
       key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops}
       open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)}
+      product={products && placeOf(shown.places, item.category) === null && (
+        <ProductLine
+          products={products} item={item} match={findMatch(shown.matches, item.name)} onChoose={(choice) => match(item, choice)}
+        />
+      )}
       onTick={() => tick(item)}
       onEdit={(fields) => list.change((now) => editItem(now, item, Date.now(), fields))}
       onPlace={(place) => list.change((now) => setPlace(now, item.category, place, Date.now()))}
@@ -135,6 +157,9 @@ export function ListScreen({ list, notice, onMenu }: Props) {
                   onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
                 />
               </View>
+            )}
+            {which && !question && !writing && (
+              <ProductQuestion key={which.item.id} question={which} onChoose={(choice) => match(which.item, choice)} />
             )}
             {byPlace.length === 0 && (
               <Txt style={styles.empty}>

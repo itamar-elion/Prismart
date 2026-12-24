@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { category, exampleShop } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
@@ -13,6 +14,8 @@ type Props = {
   place: string | null;
   shops: string[];
   open: boolean;
+  /** Which product it is, when there are prices to choose from. */
+  product?: ReactNode;
   onToggle: () => void;
   onTick: () => void;
   onEdit: (fields: Partial<Pick<Item, 'name' | 'quantity' | 'category'>>) => void;
@@ -20,7 +23,7 @@ type Props = {
   onRemove: () => void;
 };
 
-export function ItemRow({ item, tint, place, shops, open, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
+export function ItemRow({ item, tint, place, shops, open, product, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
   const bought = item.bought !== null;
   const amount = item.quantity === 1 ? '' : `, כמות ${item.quantity}`;
   return (
@@ -49,6 +52,7 @@ export function ItemRow({ item, tint, place, shops, open, onToggle, onTick, onEd
             <NameField key={item.name} name={item.name} onSave={(name) => onEdit({ name })} />
             <Stepper value={item.quantity} onChange={(quantity) => onEdit({ quantity })} />
           </View>
+          {product}
           <CategoryChips selected={category(item.category).key} onSelect={(key) => onEdit({ category: key })} />
           <Txt style={styles.question}>{`איפה קונים ${category(item.category).name}?`}</Txt>
           <PlacePicker shops={shops} place={place} example={exampleShop(item.category)} onChoose={onPlace} />

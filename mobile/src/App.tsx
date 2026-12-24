@@ -9,6 +9,7 @@ import { useUser } from './auth/session.ts';
 import { useHome } from './home.ts';
 import type { ListStore } from './list/store.ts';
 import { useList } from './list/useList.ts';
+import { useProducts } from './match/useProducts.ts';
 import { supabase } from './supabase.ts';
 import type { Supabase } from './supabase.ts';
 import { Button, Rtl, Txt } from './ui/basics.tsx';
@@ -69,10 +70,11 @@ type SharedProps = {
 
 function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: SharedProps) {
   const list = useList({ supabase, user, home });
+  const products = useProducts(supabase);
   const [menu, setMenu] = useState(false);
   return (
     <>
-      {list && <ListScreen list={list} onMenu={() => setMenu(true)} />}
+      {list && <ListScreen list={list} products={products} onMenu={() => setMenu(true)} />}
       {list && <DeniedWatch list={list} onDenied={onDenied} />}
       {menu && (
         <HouseholdSheet
