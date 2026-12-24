@@ -120,6 +120,9 @@ test('an answer settles the gap, and a corrected amount is compared again', () =
   const state = applyReading(shopped([line('חלב')]), TRIP, reading(read(1, 9.9)), [], NOW);
   const asked = tripById(state, TRIP)!.lines[0]!;
   assert.equal(tripById(answerGap(state, TRIP, asked, 'price', NOW + 1), TRIP)!.lines[0]!.gap, 'price');
+  const settled = answerGap(state, TRIP, asked, 'price', NOW + 1);
+  const again = (paid: number) => tripById(applyReading(settled, TRIP, reading(read(1, paid)), [], NOW + 2), TRIP)!.lines[0]!.gap;
+  assert.deepEqual([again(9.9), again(10.9), again(6.9)], ['price', 'ask', null], 'the same receipt, and corrected readings');
   const right = tripById(answerGap(state, TRIP, asked, { paid: 690 }, NOW + 1), TRIP)!.lines[0]!;
   assert.deepEqual([right.price, right.gap], [690, null]);
   assert.equal(tripById(answerGap(state, TRIP, asked, { paid: 890 }, NOW + 1), TRIP)!.lines[0]!.gap, 'ask');
