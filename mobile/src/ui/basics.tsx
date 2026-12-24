@@ -95,7 +95,8 @@ const styles = StyleSheet.create({
   text: { fontFamily: font.text, fontSize: 17, lineHeight: 24, color: color.ink, textAlign: 'start', writingDirection: 'rtl' },
   field: {
     minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card,
-    paddingHorizontal: 14, fontFamily: font.text, fontSize: 17, color: color.ink, textAlign: 'start', writingDirection: 'rtl',
+    // Not 'start': on iOS an input isn't told which way it runs, so there 'start' is the left (RCTAttributedTextUtils).
+    paddingHorizontal: 14, fontFamily: font.text, fontSize: 17, color: color.ink, textAlign: 'right', writingDirection: 'rtl',
   },
   button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   full: { backgroundColor: color.violet },
