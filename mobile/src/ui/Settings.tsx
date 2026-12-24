@@ -15,7 +15,7 @@ import { color, font } from './theme.ts';
 const KOSHER: { value: Kosher; label: string }[] = [
   { value: 'any', label: 'אין העדפה' }, { value: 'kosher', label: 'כשר' }, { value: 'mehadrin', label: 'כשר למהדרין' },
 ];
-const SAVINGS = [10, 20, 30, 50, 100];
+const SAVINGS = [10, 20, 30, 50];
 
 type Props = { settings: SettingsStore; list: ListStore; onClose: () => void; onAccount?: () => void };
 
@@ -52,7 +52,7 @@ export function SettingsScreen({ settings, list, onClose, onAccount }: Props) {
 
         {ready && (
           <>
-            <Group title="מקומות קרובים" hint="האפליקציה עוד לא מציעה מקומות. כשתציע, זה מה שיקבע אילו.">
+            <Group title="מקומות קרובים" hint="האפליקציה עוד לא מציעה מקומות. זה יקבע אילו יוצעו.">
               <Txt style={styles.label}>כשרות</Txt>
               <Choices label="כשרות" options={KOSHER} value={now.kosher} onChoose={(value) => set('kosher', value)} />
               <Txt style={styles.hint}>תחול על כל מקום שקשור לאוכל: יוצגו רק מקומות שמתאימים לבחירה.</Txt>
@@ -61,7 +61,7 @@ export function SettingsScreen({ settings, list, onClose, onAccount }: Props) {
               <Txt style={styles.hint}>כדי למצוא חנויות בסביבה. מספיק שכונה או עיר, בלי כתובת.</Txt>
             </Group>
 
-            <Group title="איפה משתלם לקנות" hint="החישוב עוד לא באפליקציה. כשייכנס, הוא יתחשב במה שנבחר כאן.">
+            <Group title="איפה משתלם לקנות" hint="החישוב עוד לא באפליקציה. הוא יתחשב במה שנבחר כאן.">
               <Txt style={styles.label}>הנחות של מועדונים וכרטיסים</Txt>
               <Benefits benefits={now.benefits} change={settings.change} />
               <View style={styles.row}>
