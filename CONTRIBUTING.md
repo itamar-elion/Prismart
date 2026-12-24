@@ -11,6 +11,7 @@ directly: every change comes in through a pull request.
 | `fix/<name>` | a bug | `fix/missing-prices` |
 | `chore/<name>` | tooling, dependencies | `chore/type-check` |
 | `docs/<name>` | documentation only | `docs/price-files` |
+| `release/0.X.Y` | a version while it is tested | `release/0.1.2` |
 
 - Start from an up-to-date `dev`. One topic per branch, small enough to review in one sitting.
 - Names are lowercase with hyphens.
@@ -18,12 +19,15 @@ directly: every change comes in through a pull request.
 
 ## Versions
 
-Once the app exists, `expo.version` in `mobile/app.json` goes up in every pull request into `dev`, counted from
-`dev`'s version at the time it merges:
+The number, `0.X.Y`, moves only when a version is released, not in every pull request.
 
-- a small change moves the third number: `0.1.1` → `0.1.2`;
-- a large one moves the second and starts the third again at 1: `0.1.2` → `0.2.1`;
-- the first number moves only when the owner says so.
+- Y goes up by one for an ordinary release: `0.1.1` → `0.1.2`. Most releases are this.
+- X goes up by one only for a real step in what the app can do, such as finishing one of the parts in
+  `docs/TASKS.md`: `0.1.4` → `0.2.0`.
+- The first number moves only when the owner says so.
+
+A release starts from `dev` as `release/0.X.Y`. Only fixes go in while it is tested. The owner approves its merge into
+`main` and its publishing; then it is tagged `v0.X.Y` and `main` is merged back into `dev`.
 
 ## Commits
 
@@ -36,7 +40,8 @@ obvious.
 2. Push the branch and open a pull request into `dev`. The template asks what changed, how it was checked, and what
    publishing it needs.
 3. Read the diff before merging, as if someone else had written it.
-4. The owner approves. Then **squash and merge**, and delete the branch.
+4. **Into `dev`**: Claude may squash and merge it once the checks passed and the change was tried, and says afterwards
+   what went in. **Into `main`**: only after the owner approves, with a merge commit.
 
 ## Secrets
 
