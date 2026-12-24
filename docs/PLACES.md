@@ -1,7 +1,8 @@
 # Where shops nearby can come from
 
-Checked on 2026-12-24. Nothing is connected yet: the app has only invented places (`mobile/src/nearby/sample.ts`). A real
-source implements `PlaceSource` in `mobile/src/nearby/places.ts`.
+Checked on 2026-12-24. The owner chose Google Places. It is built but not switched on: it needs a key (`docs/SETUP.md`,
+"Shops nearby"), and until the function has one the app offers nothing. Every source implements `PlaceSource` in
+`mobile/src/nearby/places.ts`; the invented places are in `sample.ts` there.
 
 | Source | Rating and number of reviews | Price | Kosher |
 |---|---|---|---|
@@ -10,16 +11,18 @@ source implements `PlaceSource` in `mobile/src/nearby/places.ts`.
 | [Foursquare](https://foursquare.com/pricing/) | Yes, as [Premium fields](https://docs.foursquare.com/fsq-developers-places/reference/response-fields) | $18.75 per 1,000, with no free Premium calls listed | Not checked |
 | OpenStreetMap | No | Free, with credit | [`diet:kosher`](https://wiki.openstreetmap.org/wiki/Key:diet:kosher), where someone filled it in. No tag for mehadrin |
 
-**Recommended: Google Places.** A suggestion takes a search near home and one near the supermarket, and only when a shop is
-being chosen, so one household should stay far inside the free 1,000. Set a daily quota anyway, so that a bug can't cost
-money. How well each source covers Jerusalem was not measured.
+**Why Google Places:** ratings, and a free 1,000. A suggestion takes a search near home, one near the supermarket if a split
+was accepted, and once for each app start a search for where each of them is. It is asked only when a shop is being chosen.
+A quota of 30 searches a day should keep every month inside the free 1,000. How well each source covers Jerusalem was not measured.
 
-Before connecting it:
+How it is connected:
 
-- **The key stays off the phone.** The app asks our own server, which asks Google.
+- **The key stays off the phone.** The app asks the Supabase function `supabase/functions/places`, which asks Google, and
+  only for members of a household.
 - **[Google's rules](https://developers.google.com/maps/documentation/places/web-service/policies):** names, addresses and
-  ratings may not be stored, only the place ID, and coordinates for 30 days. The list keeps the chosen shop's name, so
-  decide first how to do that within the rules. "Google Maps" must be shown by the results (`PlaceSource.credit`).
+  ratings may not be stored, only the place ID, and coordinates for 30 days. So
+  the function and the app store nothing, and whoever picks a shop gives it the household's own name ("הקצב"), which is
+  what the list keeps. "Google Maps" is shown by the results (`PlaceSource.credit`).
 
 **Kosher is left out for now**, by the owner's decision, because no source covers it. If it returns: the government's open
 data has [a list of certified businesses](https://data.gov.il/dataset/kosherbusiness), regular or mehadrin, but only of

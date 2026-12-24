@@ -40,7 +40,7 @@ function PhoneOnly() {
   const list = useList(null);
   const history = useHistory(list, null);
   const settings = useSettings(null);
-  const nearby = useNearby(settings);
+  const nearby = useNearby(list, settings, null);
   const [open, setOpen] = useState(false);
   if (open && list && settings) return <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} />;
   return list && <ListScreen list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
@@ -82,7 +82,7 @@ type SharedProps = {
 function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: SharedProps) {
   const list = useList({ supabase, user, home });
   const settings = useSettings({ supabase, user, home });
-  const nearby = useNearby(settings);
+  const nearby = useNearby(list, settings, supabase);
   const products = useProducts(supabase);
   const history = useHistory(list, { supabase, user, home });
   const [menu, setMenu] = useState(false);
