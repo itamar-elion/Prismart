@@ -62,7 +62,7 @@ export function MonthBars({ months, chosen, budget, onChoose }: Props) {
         ))}
       </View>
       <View style={styles.legend}>
-        <Key tint={color.violet} label="לפי קבלות" />
+        <Key tint={color.violet} label="שולם, לפי קבלה או סכום שהקלדתם" />
         {estimates && <Key tint={ESTIMATE} label="הערכה" />}
         {budget > 0 && (
           <View style={styles.key}>
