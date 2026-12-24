@@ -40,6 +40,12 @@ Read the price and promotion files the chains must publish by law, every morning
 - Built in `packages/basket`, not yet connected to the app. Known gap: limits such as "up to 2 per customer" are not
   read from the promotion files yet, so an estimate can come out too low.
 
+## 5. What is about to run out
+
+- Guess it from the purchases, and ask in one line above the list: add, or "still have some". Nothing before a third
+  purchase. `npm run simulate -w mobile` shows how good the guesses are on made-up households.
+- **Done when** most of a real household's suggestions are accepted for a month.
+
 ## Later
 
-Guessing what ran out, reading receipts and learning from the gaps, prices from small shops, banners.
+Reading receipts and learning from the gaps, prices from small shops, banners.
