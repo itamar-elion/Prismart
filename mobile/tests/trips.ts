@@ -9,7 +9,7 @@ export const on = (year: number, month: number, day: number) => new Date(year, m
 
 let count = 0;
 export function line(category: string, price: number | null, rest: Partial<TripLine> = {}): TripLine {
-  return { id: `l${++count}`, name: category, quantity: 1, category, tickedAt: 0, code: null, price, priceFrom: 'receipt', expected: null, ...rest };
+  return { id: `l${++count}`, name: category, quantity: 1, category, tickedAt: 0, code: null, price, priceFrom: 'receipt', expected: null, printed: null, gap: null, ...rest };
 }
 
 export function trip(finishedAt: number, total: number | null, totalFrom: From = 'receipt', lines: TripLine[] = [], shop: Trip['shop'] = HOME): Trip {

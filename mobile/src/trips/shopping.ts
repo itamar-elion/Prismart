@@ -3,6 +3,7 @@ import { CATEGORIES } from '../list/categories.ts';
 import { groups, shops as namedShops } from '../list/groups.ts';
 import type { Item, Snapshot } from '../list/list.ts';
 import type { Trip as Split } from '../settings/settings.ts';
+import { isExtra } from './trips.ts';
 import type { AnyTrip, Trip, TripLine, TripShop } from './trips.ts';
 
 /** What is still to buy: at this shop, and everywhere else. */
@@ -79,7 +80,7 @@ function walk({ lines, finishedAt }: Trip): string[] {
 }
 
 /** The items of a trip as the list holds bought items, for putting them back when the trip goes on. */
-export const asItems = ({ lines }: AnyTrip): Item[] => lines.map(({ id, name, quantity, category, tickedAt }) =>
+export const asItems = (trip: AnyTrip): Item[] => trip.lines.filter(({ id }) => !isExtra(trip, id)).map(({ id, name, quantity, category, tickedAt }) =>
   ({ id, name, quantity, category, bought: tickedAt, created: tickedAt, clock: {} }));
 
 /** The shops of the latest trips, each once. */

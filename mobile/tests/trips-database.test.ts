@@ -9,7 +9,7 @@ before(async () => { on = await openDatabase(); });
 
 const SHOP: TripShop = { id: 'shufersal:1', chain: 'shufersal', name: 'שופרסל' };
 const line = (name: string, tickedAt: number): TripLine =>
-  ({ id: crypto.randomUUID(), name, quantity: 1, category: 'pantry', tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null });
+  ({ id: crypto.randomUUID(), name, quantity: 1, category: 'pantry', tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null, printed: null, gap: null });
 
 async function household() {
   const owner = await on.person();
@@ -126,4 +126,26 @@ test('nonsense is skipped without holding up the rest', async () => {
   assert.deepEqual([trips[0]!.shop, trips[0]!.total, trips[0]!.finishedAt], [SHOP, null, null]);
   assert.deepEqual(trips[0]!.lines, { [id]: { at, line: value } });
   await assert.rejects(send(owner, home, { a: 1 }), /bad_changes/);
+});
+
+test('a line keeps what the receipt said about it', async () => {
+  const { owner, home } = await household();
+  const at = Date.now() - 1000;
+  const trip = crypto.randomUUID();
+  const read = { ...line('חלב', at), price: 990, priceFrom: 'receipt', printed: 'חלב תנובה', gap: 'price' } as TripLine;
+  const state = finishTrip(putLine(goTo(NO_TRIPS, trip, SHOP, at), trip, read, at), trip, at + 1);
+  assert.deepEqual(finishedTrips(await sync(owner, home, state)), finishedTrips(state));
+  const { trips } = await send(owner, home, [{ kind: 'since', version: 0 }, { kind: 'line', trip, id: read.id, at: at + 5, line: { ...read, gap: 'why' } }]);
+  assert.equal(trips[0]!.lines[read.id]!.line!.gap, null);
+});
+
+test('receipts are read for members only, and fifteen a day', async () => {
+  const { owner } = await household();
+  const count = (user: string | null) => on.call<string>(user, 'count_receipt_read');
+  assert.equal(await count(await on.person()), 'not_a_member');
+  await assert.rejects(count(null));
+  for (let i = 0; i < 15; i++) assert.equal(await count(owner), 'ok');
+  assert.equal(await count(owner), 'limit');
+  for (let i = 0; i < 3; i++) { const { owner: other } = await household(); for (let j = 0; j < 15; j++) assert.equal(await count(other), 'ok'); }
+  assert.equal(await count((await household()).owner), 'limit', 'sixty a day for everybody together');
 });

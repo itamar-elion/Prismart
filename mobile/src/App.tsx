@@ -20,6 +20,9 @@ import { askPrices } from './shop/useAnswer.ts';
 import type { Ask } from './shop/useAnswer.ts';
 import { supabase } from './supabase.ts';
 import type { Supabase } from './supabase.ts';
+import type { Reader } from './trips/reader.ts';
+import { receiptReader } from './trips/reader.ts';
+import { correct } from './trips/receipt.ts';
 import { finishedTrips, goTo, openTrip } from './trips/trips.ts';
 import { useBranches } from './trips/useBranches.ts';
 import type { Branch } from './trips/useBranches.ts';
@@ -59,7 +62,7 @@ function PhoneOnly() {
   if (open && list && settings) return <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} />;
   return list && (
     <Screens
-      list={list} trips={trips} settings={settings} branches={NO_BRANCHES} ask={null} now={screen} onChange={setScreen}
+      list={list} trips={trips} settings={settings} branches={NO_BRANCHES} ask={null} reader={null} now={screen} onChange={setScreen}
       home={<ListScreen list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />}
     />
   );
@@ -68,13 +71,13 @@ function PhoneOnly() {
 const NO_BRANCHES: Branch[] = [];
 
 type ScreensProps = {
-  list: ListStore; trips: TripsStore | null; settings: SettingsStore | null; branches: Branch[]; ask: Ask | null; home: ReactNode;
+  list: ListStore; trips: TripsStore | null; settings: SettingsStore | null; branches: Branch[]; ask: Ask | null; reader: Reader | null; home: ReactNode;
   now: Screen; onChange: (screen: Screen) => void;
 };
 type Screen = 'list' | 'shopping' | 'budget';
 
 /** The list at home, the shopping itself, and what it all came to. */
-function Screens({ list, trips, settings, branches, ask, home, now, onChange }: ScreensProps) {
+function Screens({ list, trips, settings, branches, ask, reader, home, now, onChange }: ScreensProps) {
   const [summary, setSummary] = useState<string | null>(null);
   const get = useCallback(() => trips?.get() ?? null, [trips]);
   const shown = useSyncExternalStore(trips?.subscribe ?? NEVER, get, get);
@@ -92,7 +95,7 @@ function Screens({ list, trips, settings, branches, ask, home, now, onChange }: 
       {now === 'shopping' && trips && settings
         ? (
           <ShoppingScreen
-            list={list} trips={trips} settings={settings} branches={branches} ask={ask}
+            list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader}
             summary={summary} onSummary={setSummary} onDone={() => onChange('list')}
           />
         )
@@ -148,7 +151,15 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
   const [screen, setScreen] = useState<Screen>('list');
   const [open, setOpen] = useState(false);
   const [where, setWhere] = useState(false);
-  const ask = useMemo(() => askPrices(supabase), [supabase]);
+  // Every price in the app takes in what the household's receipts taught.
+  const ask = useMemo<Ask>(() => {
+    const fromFiles = askPrices(supabase);
+    return async (wanted) => {
+      const prices = await fromFiles(wanted);
+      return trips ? correct(prices, finishedTrips(trips.get().state), Date.now()) : prices;
+    };
+  }, [supabase, trips]);
+  const reader = useMemo(() => receiptReader(supabase), [supabase]);
   return (
     <>
       {open && list && settings
@@ -166,7 +177,7 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
           )
           : list && (
             <Screens
-              list={list} trips={trips} settings={settings} branches={branches} ask={ask} now={screen} onChange={setScreen}
+              list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader} now={screen} onChange={setScreen}
               home={(
                 <ListScreen
                   list={list} products={products} history={history} nearby={nearby} settings={settings}

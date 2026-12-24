@@ -27,6 +27,13 @@ export type Expected = {
   promo: { id: string; text: string } | null;
 };
 
+/**
+ * Why what was paid is not what was expected. 'ask' and 'other' wait for an answer: 'other' when the receipt shows another
+ * product than the one on the list. 'product': another product was bought. 'promo': the promotion was not given.
+ * 'price': the price in the file is wrong.
+ */
+export type Gap = 'ask' | 'other' | 'product' | 'promo' | 'price';
+
 export type TripLine = {
   /** The item's id, or a new one for something that was only on the receipt. */
   id: string;
@@ -40,6 +47,9 @@ export type TripLine = {
   price: Agorot | null;
   priceFrom: From;
   expected: Expected | null;
+  /** The name on the receipt, once it was read. */
+  printed: string | null;
+  gap: Gap | null;
 };
 
 export type Trip = {
@@ -188,6 +198,10 @@ export function addPaidTrip(state: TripsState, id: string, shop: string, finishe
     shop: { id: null, chain: null, name }, startedAt: finishedAt, finishedAt, total: { amount, from: 'receipt' },
   }, now);
 }
+
+/** The id of something that was only on the receipt, so that reading it again replaces it. */
+export const extraId = (trip: string, i: number) => `${trip.slice(0, 24)}${String(i).padStart(12, '0')}`;
+export const isExtra = ({ id }: Pick<AnyTrip, 'id'>, line: string) => line.startsWith(id.slice(0, 24));
 
 /** What the person says they paid, or what the receipt says. */
 export const setPaidTotal = (state: TripsState, id: string, amount: Agorot, now: number) =>

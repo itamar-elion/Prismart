@@ -1,3 +1,4 @@
+import type { Choice } from '@prismart/match';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -5,12 +6,15 @@ import type { Item, Snapshot } from '../list/list.ts';
 import type { Settings } from '../settings/settings.ts';
 import { exact, products } from '../shop/text.ts';
 import type { Ask } from '../shop/useAnswer.ts';
-import { setEstimate, setPaidTotal } from '../trips/trips.ts';
+import type { Reader } from '../trips/reader.ts';
+import { answerGap, applyReading } from '../trips/receipt.ts';
+import { isExtra, setEstimate, setPaidTotal } from '../trips/trips.ts';
 import type { AnyTrip } from '../trips/trips.ts';
 import { usePricing } from '../trips/usePricing.ts';
 import type { TripsStore } from '../trips/useTrips.ts';
 import { Button, Field, Icon, Txt } from './basics.tsx';
 import { LastMinute } from './LastMinute.tsx';
+import { Receipt } from './Receipt.tsx';
 import { color, font } from './theme.ts';
 
 type Props = {
@@ -23,10 +27,13 @@ type Props = {
   /** null: too late, or another trip is going on. */
   onReopen: (() => void) | null;
   onDone: () => void;
+  reader: Reader | null;
+  /** What a name on the list means from now on. */
+  onMatch: (name: string, choice: Choice) => void;
 };
 
 /** After the last item: what was forgotten, and what it really cost. The trip is already saved, so nothing here is a must. */
-export function TripSummary({ trip, snapshot, settings, ask, change, onExtra, onReopen, onDone }: Props) {
+export function TripSummary({ trip, snapshot, settings, ask, change, onExtra, onReopen, onDone, reader, onMatch }: Props) {
   const insets = useSafeAreaInsets();
   const price = usePricing(ask, trip.shop, trip.lines, snapshot.matches, settings);
   useEffect(() => {
@@ -53,10 +60,22 @@ export function TripSummary({ trip, snapshot, settings, ask, change, onExtra, on
       <View style={styles.part}>
         <Txt accessibilityRole="header" style={styles.partTitle}>הרגע האחרון</Txt>
         <LastMinute known={snapshot.items} onAdd={onExtra} />
-        {trip.lines.filter(({ tickedAt }) => tickedAt > trip.finishedAt!).map(({ id, name, quantity }) => (
+        {trip.lines.filter(({ id, tickedAt }) => tickedAt > trip.finishedAt! && !isExtra(trip, id)).map(({ id, name, quantity }) => (
           <Txt key={id} style={styles.hint}>{`נוסף: ${name}${quantity === 1 ? '' : ` ×${quantity}`}`}</Txt>
         ))}
       </View>
+
+      <Receipt
+        trip={trip} reader={reader}
+        onRead={(reading) => change((now) => applyReading(now, trip.id, reading, snapshot.matches, Date.now()))}
+        onAnswer={(line, answer) => change((now) => answerGap(now, trip.id, line, answer, Date.now()))}
+        onUpdate={(line) => {
+          onMatch(line.name, {
+            label: line.printed ?? line.name, anyBrand: false, byWeight: line.expected?.byWeight ?? false, barcodes: [line.code!], chainCodes: {},
+          });
+          change((now) => answerGap(now, trip.id, line, 'product', Date.now()));
+        }}
+      />
 
       <Paid key={trip.total} total={paid ? trip.total : null} onSave={(amount) => change((now) => setPaidTotal(now, trip.id, amount, Date.now()))} />
 
