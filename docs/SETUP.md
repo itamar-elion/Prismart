@@ -23,6 +23,14 @@ In Expo Go, sign-in works only through `npx expo start --tunnel`: Supabase does 
 4. **Supabase, Edge Functions:** deploy a function named `places` from `supabase/functions/places/index.ts`, and leave
    *Verify JWT* on. The app finds it by itself the next time it opens.
 
+## Reading receipts
+
+1. **[Claude Console](https://platform.claude.com):** buy credit under Billing, with auto-reload off, and create an API key.
+2. **Supabase, Edge Functions, Secrets:** add the key as `ANTHROPIC_API_KEY`, and put it nowhere else.
+3. **Supabase:** run `20261224234000_receipts.sql`, after the migrations before it.
+4. **Supabase, Edge Functions:** deploy a function named `read-receipt` from `supabase/functions/read-receipt/index.ts`,
+   and leave *Verify JWT* on. The app offers to photograph a receipt once the function has a key.
+
 ## Builds and previews
 
 Expo's free plan has a limited number of builds, so nothing is built by itself.

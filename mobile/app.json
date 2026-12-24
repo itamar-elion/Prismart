@@ -24,6 +24,11 @@
     "plugins": [
       ["expo-localization", { "supportsRTL": true, "forcesRTL": true, "supportedLocales": { "ios": ["he"] } }],
       ["expo-splash-screen", { "backgroundColor": "#FEF9E8", "image": "./assets/icon-foreground.png", "imageWidth": 280 }],
+      ["expo-image-picker", {
+        "cameraPermission": "המצלמה משמשת לצילום קבלות, כדי לבדוק ולעדכן מחירים.",
+        "photosPermission": "הגישה לתמונות משמשת לבחירת תמונה של קבלה.",
+        "microphonePermission": false
+      }],
       "expo-font",
       "expo-web-browser"
     ]

@@ -12,7 +12,7 @@ import type { Estimate, Trip, TripLine, TripShop, TripsState } from '../src/trip
 const SHOP: TripShop = { id: 'shufersal:1', chain: 'shufersal', name: 'שופרסל' };
 const START = Date.now() - 60_000;
 const line = (id: string, tickedAt: number, category = 'pantry'): TripLine =>
-  ({ id, name: id, quantity: 1, category, tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null });
+  ({ id, name: id, quantity: 1, category, tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null, printed: null, gap: null });
 const started = (...lines: TripLine[]) => lines.reduce((state, one) => putLine(state, 'a', one, one.tickedAt), goTo(NO_TRIPS, 'a', SHOP, START));
 const estimate = (total: number, prices: Record<string, number>): Estimate => ({
   total,

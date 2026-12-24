@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { category } from '../list/categories.ts';
-import { addItem, buy, removeItems, restoreItems, unbuy, view } from '../list/list.ts';
+import { addItem, buy, removeItems, restoreItems, setMatch, unbuy, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
 import type { ListStore } from '../list/store.ts';
 import { settingsOf } from '../settings/settings.ts';
@@ -12,6 +12,7 @@ import type { SettingsStore } from '../settings/useSettings.ts';
 import { about, exact, products } from '../shop/text.ts';
 import { currentTrip } from '../shop/trip.ts';
 import type { Ask } from '../shop/useAnswer.ts';
+import type { Reader } from '../trips/reader.ts';
 import { aisleOrder, aisles, asItems, toBuy } from '../trips/shopping.ts';
 import type { Row } from '../trips/shopping.ts';
 import {
@@ -38,6 +39,7 @@ export type ShoppingProps = {
   branches: Branch[];
   /** null: no account, and so no prices. */
   ask: Ask | null;
+  reader: Reader | null;
   /** The ended trip that is being looked at. */
   summary: string | null;
   onSummary: (id: string | null) => void;
@@ -65,10 +67,10 @@ function clearBought({ list }: Pick<Stores, 'list'>, ids: string[]) {
 }
 
 const toLine = ({ id, name, quantity, category }: Omit<Row, 'ticked'>, tickedAt: number): TripLine =>
-  ({ id, name, quantity, category, tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null });
+  ({ id, name, quantity, category, tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null, printed: null, gap: null });
 
 /** Choosing a shop, shopping in it, and what is left to do afterwards. */
-export function ShoppingScreen({ list, trips, settings, branches, ask, summary, onSummary, onDone }: ShoppingProps) {
+export function ShoppingScreen({ list, trips, settings, branches, ask, reader, summary, onSummary, onDone }: ShoppingProps) {
   const { state, ready } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const kept = useSyncExternalStore(trips.subscribe, trips.get, trips.get);
   const own = settingsOf(useSyncExternalStore(settings.subscribe, settings.get, settings.get).state);
@@ -97,7 +99,8 @@ export function ShoppingScreen({ list, trips, settings, branches, ask, summary, 
     };
     return (
       <TripSummary
-        trip={ended} snapshot={snapshot} settings={own} ask={ask} change={trips.change}
+        trip={ended} snapshot={snapshot} settings={own} ask={ask} reader={reader} change={trips.change}
+        onMatch={(name, choice) => list.change((now) => setMatch(now, name, choice, Date.now()))}
         onExtra={(item) => takeExtra({ list, trips }, ended, item)}
         onReopen={!open && Date.now() - ended.finishedAt < FORGOTTEN_MS ? reopen : null}
         onDone={() => { onSummary(null); onDone(); }}

@@ -121,6 +121,21 @@ at the bottom.
   counted, so that a receipt can later be compared with it line by line. This is kept for 45 days, and the trip for 400.
 - **Done when** the household did four real trips with it, and the order of the departments fits its usual shop.
 
+## 9. Receipts
+
+After a trip its receipt can be photographed, in up to four parts. The function `supabase/functions/read-receipt` reads it
+with Claude and matches it to the lines of the trip; `mobile/src/trips/receipt.ts` compares.
+
+- A difference of up to a shekel is ignored. For a real one, the reason is taken from the receipt when it says it, and
+  otherwise asked: another product, a promotion that was not given, a price that changed, or an amount that was misread.
+- What was paid counts at that branch as long as the chain's file still says what it said then, for up to 30 days. A
+  promotion that was not given is not counted there again. Every price in the app goes through `correct`.
+- The app doesn't store the photos. Anthropic keeps what it is sent for 30 days.
+- Neither phone system reads Hebrew by itself, and that is why it is done by a service that costs money. A person can read
+  15 receipts a day, and everybody together 60 (`count_receipt_read`).
+- **Done when** ten real receipts, from the shops of the household, were read with no more than one wrong line each. Not
+  tried on a real receipt yet.
+
 ## Later
 
-Reading receipts and learning from the gaps, prices from small shops, banners.
+Prices from small shops, banners.
