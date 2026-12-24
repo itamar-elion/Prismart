@@ -15,7 +15,7 @@ export type Trip = { main: string; second: string; moved: string[] };
 
 /** Each choice and what it holds. The migration's checked_setting accepts the same. */
 export type Values = {
-  /** For every place with food that the app suggests. */
+  /** Not shown or used for now: nothing says which places are kosher. Kept because households may have chosen it. */
   kosher: Kosher;
   secondStop: boolean;
   /** The least saving worth a second stop, in shekels. */

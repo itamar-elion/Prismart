@@ -33,7 +33,7 @@ export function NearbyPlaces({ nearby, category, place, onChoose }: Props) {
   if (found.kind === 'noArea') return <Txt style={styles.note}>כדי שנציע מקומות בסביבה, צריך לכתוב בהגדרות מה האזור שלכם.</Txt>;
   if (found.kind === 'unknownArea') return <Txt style={styles.note}>לא מצאנו את האזור שכתוב בהגדרות. כדאי לנסות שם של שכונה או עיר.</Txt>;
 
-  const { places, unknownKosher } = found;
+  const { places } = found;
   return (
     <View style={styles.places}>
       <Txt style={styles.note}>{places.length ? 'מקומות טובים בסביבה:' : 'לא מצאנו מקום מתאים בסביבה.'}</Txt>
@@ -51,7 +51,6 @@ export function NearbyPlaces({ nearby, category, place, onChoose }: Props) {
           </Pressable>
         );
       })}
-      {unknownKosher && <Txt style={styles.note}>מקומות שלא ידוע אם הם כשרים לא מוצגים.</Txt>}
       {places.length > 0 && <Txt style={styles.note}>{nearby.credit}</Txt>}
     </View>
   );

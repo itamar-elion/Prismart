@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ListStore } from '../list/store.ts';
 import type { Nearby } from '../nearby/useNearby.ts';
 import { choose, settingsOf } from '../settings/settings.ts';
-import type { Kosher, Settings } from '../settings/settings.ts';
+import type { Settings } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
 import { Button, Field, Icon, Txt } from './basics.tsx';
 import { AwayPlaces } from './AwayPlaces.tsx';
@@ -14,9 +14,6 @@ import { Choices } from './Choices.tsx';
 import { Sources } from './Sources.tsx';
 import { color, font } from './theme.ts';
 
-const KOSHER: { value: Kosher; label: string }[] = [
-  { value: 'any', label: 'אין העדפה' }, { value: 'kosher', label: 'כשר' }, { value: 'mehadrin', label: 'כשר למהדרין' },
-];
 const SAVINGS = [10, 20, 30, 50];
 
 type Props = { settings: SettingsStore; list: ListStore; nearby: Nearby | null; onClose: () => void; onAccount?: () => void };
@@ -32,7 +29,7 @@ export function SettingsScreen({ settings, list, nearby, onClose, onAccount }: P
   }, [onClose]);
 
   const now = settingsOf(state);
-  const set = <K extends 'kosher' | 'secondStop' | 'leastSaving' | 'area'>(key: K, value: Settings[K]) =>
+  const set = <K extends 'secondStop' | 'leastSaving' | 'area'>(key: K, value: Settings[K]) =>
     settings.change((before) => choose(before, key, value, Date.now()));
   const savings = [...new Set([...SAVINGS, now.leastSaving])].sort((a, b) => a - b);
 
@@ -54,10 +51,7 @@ export function SettingsScreen({ settings, list, nearby, onClose, onAccount }: P
 
         {ready && (
           <>
-            <Group title="מקומות קרובים" hint={nearby ? 'זה קובע אילו חנויות יוצעו.' : 'האפליקציה עוד לא מציעה מקומות. זה יקבע אילו יוצעו.'}>
-              <Txt style={styles.label}>כשרות</Txt>
-              <Choices label="כשרות" options={KOSHER} value={now.kosher} onChoose={(value) => set('kosher', value)} />
-              <Txt style={styles.hint}>תחול על כל מקום שקשור לאוכל: יוצגו רק מקומות שמתאימים לבחירה.</Txt>
+            <Group title="מקומות קרובים" hint={nearby ? 'לפי האזור מוצעות חנויות בסביבה.' : 'האפליקציה עוד לא מציעה מקומות. האזור יקבע אילו יוצעו.'}>
               <Txt style={styles.label}>האזור שלנו</Txt>
               <AreaField area={now.area} onChange={(area) => set('area', area)} />
               <Txt style={styles.hint}>כדי למצוא חנויות בסביבה. מספיק שכונה או עיר, בלי כתובת.</Txt>

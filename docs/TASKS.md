@@ -60,10 +60,10 @@ near the supermarket of the coming trip. Decided with the owner:
 - Ordered by distance and rating, and only places with enough reviews. Parking is left out.
 - Offered once, when there is no regular shop yet; what is chosen becomes the regular one. After that only on request,
   through a button for other places nearby.
-- Kosher is a filter. A place whose status is unknown is not shown when kosher was asked for.
+- Kosher is left out for now, in the settings too: no source says which places are kosher (`docs/PLACES.md`).
 
-The settings already hold what this needs: `kosher` applies to every place with food, and `area` is a neighbourhood or a
-city (`settingsOf` in `mobile/src/settings/settings.ts`). For part 4, `forBasket` there gives the clubs, cards and least
+The settings hold the `area`, a neighbourhood or a city (`settingsOf` in `mobile/src/settings/settings.ts`). A `kosher`
+choice that was saved stays saved, but is neither shown nor used. For part 4, `forBasket` there gives the clubs, cards and least
 saving.
 
 Built in `mobile/src/nearby` and shown in `PlacePicker`, with invented places only: they appear when the app is started

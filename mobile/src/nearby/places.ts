@@ -1,5 +1,4 @@
 // Which shops to suggest. Where they come from is a PlaceSource; everything decided about them is decided here.
-import type { Kosher } from '../settings/settings.ts';
 
 export type Point = { lat: number; lng: number };
 
@@ -10,8 +9,6 @@ export type Place = {
   /** Out of 5. */
   rating: number;
   reviews: number;
-  /** null: nobody knows. */
-  kosher: 'no' | 'kosher' | 'mehadrin' | null;
 };
 
 export type PlaceSource = {
@@ -28,29 +25,28 @@ export type PlaceSource = {
 export type Suggested = Place & { from: 'home' | 'trip'; meters: number };
 
 export type Suggestions =
-  /** `unknownKosher`: a place was left out only because nobody knows whether it is kosher. */
-  | { kind: 'places'; places: Suggested[]; unknownKosher: boolean }
+  | { kind: 'places'; places: Suggested[] }
   | { kind: 'noArea' }
   | { kind: 'unknownArea' };
 
 /** The kind of shop that sells each category. "Other" has none. */
-const SHOPS: Record<string, { name: string; food: boolean }> = {
-  produce: { name: 'ירקנייה', food: true },
-  meat: { name: 'קצבייה', food: true },
-  bread: { name: 'מאפייה', food: true },
-  dairy: { name: 'חנות גבינות', food: true },
-  deli: { name: 'מעדנייה', food: true },
-  frozen: { name: 'חנות קפואים', food: true },
-  pantry: { name: 'חנות תבלינים', food: true },
-  snacks: { name: 'חנות פיצוחים', food: true },
-  drinks: { name: 'חנות משקאות', food: true },
-  cleaning: { name: 'חנות חומרי ניקוי', food: false },
-  care: { name: 'בית מרקחת', food: false },
-  baby: { name: 'חנות לתינוקות', food: false },
-  pets: { name: 'חנות לחיות מחמד', food: false },
+const SHOPS: Record<string, string> = {
+  produce: 'ירקנייה',
+  meat: 'קצבייה',
+  bread: 'מאפייה',
+  dairy: 'חנות גבינות',
+  deli: 'מעדנייה',
+  frozen: 'חנות קפואים',
+  pantry: 'חנות תבלינים',
+  snacks: 'חנות פיצוחים',
+  drinks: 'חנות משקאות',
+  cleaning: 'חנות חומרי ניקוי',
+  care: 'בית מרקחת',
+  baby: 'חנות לתינוקות',
+  pets: 'חנות לחיות מחמד',
 };
 
-export function shopFor(category: string): { name: string; food: boolean } | null {
+export function shopFor(category: string): string | null {
   return SHOPS[category] ?? null;
 }
 
@@ -67,12 +63,8 @@ export function metersBetween(a: Point, b: Point): number {
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
-function allowed({ kosher }: Place, wanted: Kosher): boolean {
-  return wanted === 'any' || kosher === 'mehadrin' || (wanted === 'kosher' && kosher === 'kosher');
-}
-
 /** The best few: near home or near the supermarket of the trip, whichever is closer. */
-export function rank(found: Place[], near: { home: Point | null; trip: Point | null }, wanted: Kosher): Suggestions {
+export function rank(found: Place[], near: { home: Point | null; trip: Point | null }): Suggestions {
   const close = [...new Map(found.map((place) => [place.id, place])).values()]
     .filter(({ reviews }) => reviews >= MIN_REVIEWS)
     .map((place): Suggested => {
@@ -82,11 +74,7 @@ export function rank(found: Place[], near: { home: Point | null; trip: Point | n
     })
     .filter(({ meters }) => meters <= MAX_METERS);
   const score = ({ rating, meters }: Suggested) => rating - (meters / 1000) * STARS_PER_KM;
-  return {
-    kind: 'places',
-    places: close.filter((place) => allowed(place, wanted)).sort((a, b) => score(b) - score(a)).slice(0, MOST),
-    unknownKosher: wanted !== 'any' && close.some(({ kosher }) => kosher === null),
-  };
+  return { kind: 'places', places: close.sort((a, b) => score(b) - score(a)).slice(0, MOST) };
 }
 
 export type Finder = ReturnType<typeof openFinder>;
@@ -104,24 +92,20 @@ export function openFinder(source: PlaceSource) {
   };
   return {
     credit: source.credit,
-    async suggest(category: string, { area, kosher }: { area: string; kosher: Kosher }): Promise<Suggestions> {
+    async suggest(category: string, area: string): Promise<Suggestions> {
       const trip = source.trip ?? null;
       const home = area ? await once(`area ${area}`, () => source.locate(area)) : null;
       const around = [home, trip].filter((point) => point !== null);
       if (!around.length) return { kind: area ? 'unknownArea' : 'noArea' };
       const found = await Promise.all(around.map((point) => (
         once(`${category} ${point.lat} ${point.lng}`, () => source.search(category, point)))));
-      return rank(found.flat(), { home, trip }, shopFor(category)?.food ? kosher : 'any');
+      return rank(found.flat(), { home, trip });
     },
   };
 }
 
-/** "4.7 (212 ביקורות) · כ־700 מ׳ מהבית · כשר" */
-export function placeText({ rating, reviews, meters, from, kosher }: Suggested): string {
+/** "4.7 (212 ביקורות) · כ־700 מ׳ מהבית" */
+export function placeText({ rating, reviews, meters, from }: Suggested): string {
   const far = meters < 950 ? `${Math.max(1, Math.round(meters / 100)) * 100} מ׳` : `${(meters / 1000).toFixed(1)} ק״מ`;
-  return [
-    `${rating.toFixed(1)} (${reviews} ביקורות)`,
-    `כ־${far} ${from === 'home' ? 'מהבית' : 'מהסופר'}`,
-    kosher === 'mehadrin' ? 'כשר למהדרין' : kosher === 'kosher' ? 'כשר' : '',
-  ].filter(Boolean).join(' · ');
+  return `${rating.toFixed(1)} (${reviews} ביקורות) · כ־${far} ${from === 'home' ? 'מהבית' : 'מהסופר'}`;
 }

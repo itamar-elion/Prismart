@@ -16,11 +16,11 @@ money. How well each source covers Jerusalem was not measured.
 
 Before connecting it:
 
-- **Kosher has no source.** With "kosher" chosen, a place whose status is unknown is hidden, so with Google alone almost
-  every food shop would be. A list of certified businesses is needed. The government's open
-  data has [one](https://data.gov.il/dataset/kosherbusiness), regular or mehadrin, but it covers only Yokneam Illit (63
-  businesses) and none in Jerusalem. The Jerusalem Religious Council is the one to ask.
 - **The key stays off the phone.** The app asks our own server, which asks Google.
 - **[Google's rules](https://developers.google.com/maps/documentation/places/web-service/policies):** names, addresses and
   ratings may not be stored, only the place ID, and coordinates for 30 days. The list keeps the chosen shop's name, so
   decide first how to do that within the rules. "Google Maps" must be shown by the results (`PlaceSource.credit`).
+
+**Kosher is left out for now**, by the owner's decision, because no source covers it. If it returns: the government's open
+data has [a list of certified businesses](https://data.gov.il/dataset/kosherbusiness), regular or mehadrin, but only of
+Yokneam Illit (63 businesses) and none in Jerusalem. The Jerusalem Religious Council is the one to ask.
