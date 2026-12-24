@@ -10,6 +10,8 @@ export type Name = {
   count: number | null;
   /** "חצי קילו", "1.5 ליטר". */
   size: Size | null;
+  /** It says that the number counts packs: "6 חבילות נייר טואלט". */
+  packs: boolean;
 };
 
 const NUMBERS: Record<string, number> = {
@@ -58,10 +60,11 @@ export function readName(name: string): Name {
     count = number;
     words = words.slice(1);
   }
-  if (PACKS.has(words[0] ?? '') && words.length > 1) words = words.slice(words[1] === 'של' && words.length > 2 ? 2 : 1);
+  const packs = PACKS.has(words[0] ?? '') && words.length > 1;
+  if (packs) words = words.slice(words[1] === 'של' && words.length > 2 ? 2 : 1);
   // Taking out the amount can leave "של": "קילו של עגבניות".
   if (words[0] === 'של' && words.length > 1) words = words.slice(1);
-  return { words, count, size };
+  return { words, count, size, packs };
 }
 
 /**

@@ -137,13 +137,16 @@ export function correct(prices: Prices, trips: Trip[], now: number): Prices {
     }
   }
   if (!units.size && !refused.size) return prices;
+  const given = <P extends { id: string; description: string; branches: string[] }>(promos: P[]): P[] =>
+    promos.map((promo) => ({ ...promo, branches: promo.branches.filter((id) => !refused.has(promoAt(id, promo.id, promo.description))) }));
   return {
     ...prices,
     branches: prices.branches.map((branch) => ({
       ...branch,
       prices: branch.prices.map((price, i) => { const unit = units.get(`${branch.id}|${i}`); return unit === undefined ? price : unit / 100; }),
     })),
-    promos: prices.promos.map((promo) => ({ ...promo, branches: promo.branches.filter((id) => !refused.has(promoAt(id, promo.id, promo.description))) })),
+    promos: given(prices.promos),
+    ...(prices.clubPromos && { clubPromos: given(prices.clubPromos) }),
   };
 }
 

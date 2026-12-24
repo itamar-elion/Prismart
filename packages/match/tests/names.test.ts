@@ -41,9 +41,10 @@ test('how many is not part of the name, and a size is', () => {
   same('2 חבילות של פסטה', 'פסטה');
   same('ליטר חלב', 'חלב 1 ליטר');
   differ('חלב', 'חלב 2 ליטר');
-  assert.deepEqual(readName('חצי קילו עגבניות'), { words: ['עגבניות'], count: null, size: { amount: 500, of: 'g' } });
-  assert.deepEqual(readName('קילו וחצי של בצל'), { words: ['בצל'], count: null, size: { amount: 1500, of: 'g' } });
-  assert.deepEqual(readName('3 פיתות'), { words: ['פיתות'], count: 3, size: null });
+  assert.deepEqual(readName('חצי קילו עגבניות'), { words: ['עגבניות'], count: null, size: { amount: 500, of: 'g' }, packs: false });
+  assert.deepEqual(readName('קילו וחצי של בצל'), { words: ['בצל'], count: null, size: { amount: 1500, of: 'g' }, packs: false });
+  assert.deepEqual(readName('3 פיתות'), { words: ['פיתות'], count: 3, size: null, packs: false });
+  assert.deepEqual(readName('6 חבילות של פיתות'), { words: ['פיתות'], count: 6, size: null, packs: true });
   assert.deepEqual(readName('7 אפ').words, ['7', 'אפ']);
   assert.deepEqual(readName('חלב 3%').words, ['חלב', '3%']);
 });

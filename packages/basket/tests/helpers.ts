@@ -41,7 +41,8 @@ export function randomShopping(seed: number) {
   const usual = range(products).map(() => r.int(200, 4000));
   const some = (most: number) => [...new Set(range(r.int(1, most)).map(() => r.int(1, products)))];
   const lines = range(r.int(3, 8)).map((n) => line(`l${n}`, r.int(1, 4), some(3)));
-  const offer = (): Offer => {
+  const offer = (): Offer => ({ ...anyOffer(), ...(r.chance(0.3) && { times: r.int(1, 2) }) });
+  const anyOffer = (): Offer => {
     const kind = r.int(0, 3);
     if (kind === 0) return { kind: 'percent', percent: r.pick([10, 20, 33.33, 50]) };
     if (kind === 1) return { kind: 'more', qty: r.int(1, 2), get: 1, percent: r.pick([50, 100]) };

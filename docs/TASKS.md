@@ -60,9 +60,13 @@ Read the price and promotion files the chains must publish by law, every morning
   to, from the answer itself.
 - An accepted split is a setting of the household (`trip`): the items of the second stop. The rules of where a category is
   bought don't change, and the split is over when none of those items is left to buy.
-- Known gaps: limits such as "up to 2 per customer" are not read from the promotion files yet, so an estimate can come out
-  too low. A household can't name its clubs yet, so only promotions for everyone count. What a monthly cap already gave is
-  not known. Not tried on real prices or compared with a receipt yet.
+- How many times a promotion can be used ("up to 2 per customer") is read from the chains' files and kept to; products of
+  one promotion share its limit. A promotion that runs only on some days, or whose limit can't be read, is left out.
+- Promotions of a club or a card count only for a household that said it has it. The ones we know are in
+  `mobile/src/shop/clubs.ts`: the credit cards of Shufersal and Carrefour, and Carrefour's app. All others are left out.
+- "32 נייר טואלט" is one pack of 32, for things that people count by the piece (`packages/match/src/lines.ts`).
+- Known gaps: what a monthly cap already gave is not known. Offers on products sold by weight are left out, so meat and
+  produce can come out too high. Not compared with a receipt yet.
 
 ## 5. Places nearby
 

@@ -112,6 +112,8 @@ test('a promotion that was not given is not counted again at that branch', () =>
   const fixed = correct(prices(6.9, [promo]), [past(3, line('חלב', expected), 6.9)], NOW);
   assert.deepEqual(fixed.promos[0]!.branches, ['shufersal:2']);
   assert.deepEqual(at(fixed), [6.9, 6.9]);
+  const forClub = correct({ ...prices(6.9), clubPromos: [{ ...promo, clubs: ['1'] }] }, [past(3, line('חלב', expected), 6.9)], NOW);
+  assert.deepEqual(forClub.clubPromos![0]!.branches, ['shufersal:2'], 'also when it is only for a club');
 });
 
 test('an answer settles the gap, and a corrected amount is compared again', () => {

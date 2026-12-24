@@ -1,16 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ListStore } from '../list/store.ts';
 import type { Nearby } from '../nearby/useNearby.ts';
-import { choose, settingsOf } from '../settings/settings.ts';
+import { choose, setClub, settingsOf } from '../settings/settings.ts';
 import type { Settings } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
+import { CLUBS } from '../shop/clubs.ts';
 import { Button, Field, Icon, Txt } from './basics.tsx';
 import { AwayPlaces } from './AwayPlaces.tsx';
 import { Benefits } from './Benefits.tsx';
 import { Choices } from './Choices.tsx';
+import { Toggle } from './Toggle.tsx';
 import { Sources } from './Sources.tsx';
 import { color, font } from './theme.ts';
 
@@ -58,16 +60,17 @@ export function SettingsScreen({ settings, list, nearby, onClose, onAccount }: P
             </Group>
 
             <Group title="איפה משתלם לקנות" hint="לפי זה מחושב איפה כדאי לקנות את הרשימה.">
-              <Txt style={styles.label}>הנחות של מועדונים וכרטיסים</Txt>
-              <Benefits benefits={now.benefits} change={settings.change} />
-              <View style={styles.row}>
-                <Txt style={[styles.label, { flex: 1 }]}>אפשר להציע עצירה בחנות נוספת</Txt>
-                <Switch
-                  value={now.secondStop} onValueChange={(value) => set('secondStop', value)} accessibilityLabel="אפשר להציע עצירה בחנות נוספת"
-                  trackColor={{ true: color.violet, false: '#CFC8E0' }} thumbColor={color.card}
-                  {...(Platform.OS === 'web' && { activeThumbColor: color.card })}
+              <Txt style={styles.label}>מה מאלה יש לכם?</Txt>
+              <Txt style={styles.hint}>מבצעים שמיועדים רק להם ייכנסו לחישוב.</Txt>
+              {CLUBS.map(({ id, name }) => (
+                <Toggle
+                  key={id} label={name} value={now.clubs.includes(id)}
+                  onChange={(has) => settings.change((before) => setClub(before, id, has, Date.now()))}
                 />
-              </View>
+              ))}
+              <Txt style={styles.label}>הנחות קבועות של מועדונים וכרטיסים</Txt>
+              <Benefits benefits={now.benefits} change={settings.change} />
+              <Toggle label="אפשר להציע עצירה בחנות נוספת" strong value={now.secondStop} onChange={(value) => set('secondStop', value)} />
               {now.secondStop && (
                 <>
                   <Txt style={styles.label}>רק אם היא חוסכת לפחות</Txt>
@@ -138,6 +141,5 @@ const styles = StyleSheet.create({
   groupTitle: { fontFamily: font.title, fontSize: 21, lineHeight: 28 },
   card: { gap: 10, marginTop: 4, padding: 14, borderRadius: 14, backgroundColor: color.card },
   label: { fontFamily: font.label },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   gear: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: color.violetPale },
 });
