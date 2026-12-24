@@ -1,0 +1,38 @@
+# Reads the chains' price files and keeps what it found for a week. It saves nothing to a database yet.
+name: Prices
+on:
+  workflow_dispatch:
+    inputs:
+      chains:
+        description: Chains to read, with spaces between them (empty for all)
+        default: ''
+      limit:
+        description: Branches of each chain
+        default: '1'
+  push:
+    branches: [feature/chain-prices]
+permissions:
+  contents: read
+concurrency: prices
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Read the prices
+        env:
+          CHAINS: ${{ inputs.chains }}
+          LIMIT: ${{ inputs.limit || '1' }}
+        run: |
+          read -ra chains <<< "$CHAINS"
+          npm run -s prices -- "${chains[@]}" --limit "$LIMIT" --keep
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prices
+          path: data/
+          retention-days: 7
