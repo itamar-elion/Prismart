@@ -15,7 +15,8 @@ In Expo Go, sign-in works only through `npx expo start --tunnel`: Supabase does 
 
 ## Preview builds
 
-From `mobile`: `npx eas-cli@latest login`, `init` and `update:configure`, once. Then
-`npx eas-cli@latest build --profile preview --platform android` makes an APK, and
-`npx eas-cli@latest update --channel preview --environment preview` a preview that opens in Expo Go. An iPhone build
-needs a paid Apple Developer account and the phone registered with `eas device:create`.
+Every push to `dev` publishes a preview that opens in Expo Go (`mobile/.eas/workflows/preview.yml`). Its link is on the
+project's Updates page at expo.dev. Expo runs it through its GitHub App, with the base directory set to `mobile`.
+
+An app to install instead: from `mobile`, `npx eas-cli@latest build --profile preview --platform android` makes an APK.
+An iPhone build needs a paid Apple Developer account and the phone registered with `eas device:create`.

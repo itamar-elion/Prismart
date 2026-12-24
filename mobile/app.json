@@ -2,6 +2,7 @@
   "expo": {
     "name": "Prismart",
     "slug": "prismart",
+    "owner": "itamar-eilon",
     "version": "0.1.0",
     "scheme": "prismart",
     "orientation": "portrait",
@@ -17,6 +18,8 @@
       "package": "com.prismart.app",
       "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#FEF9E8" }
     },
+    "updates": { "url": "https://u.expo.dev/c6eb9f13-78cf-4219-a6d0-19a322bc766e" },
+    "extra": { "eas": { "projectId": "c6eb9f13-78cf-4219-a6d0-19a322bc766e" } },
     "web": { "output": "single", "bundler": "metro" },
     "plugins": [["expo-localization", { "supportsRTL": true, "forcesRTL": true }], "expo-font", "expo-web-browser"]
   }
