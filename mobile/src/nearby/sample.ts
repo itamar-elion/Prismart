@@ -23,15 +23,12 @@ const SHOPS: [number, number, number, number][] = [
   [1500, 1200, 4.8, 410],
 ];
 
-const TRIP: Point = { lat: 31.7512, lng: 35.2103 };
-
 export const samplePlaces: PlaceSource = {
   credit: 'מקומות לדוגמה בלבד, לא חנויות אמיתיות.',
-  trip: TRIP,
   locate: async (area) => Object.entries(AREAS).find(([name]) => area.startsWith(name))?.[1] ?? null,
   search: async (category, { lat, lng }) => SHOPS.map(([north, east, rating, reviews], index) => ({
     id: `${category} ${lat} ${lng} ${index}`,
-    name: `${shopFor(category) ?? 'חנות'} לדוגמה ${index + (lat === TRIP.lat ? 11 : 1)}`,
+    name: `${shopFor(category) ?? 'חנות'} לדוגמה ${index + 1}`,
     at: { lat: lat + north / 111_195, lng: lng + east / (111_195 * Math.cos((lat * Math.PI) / 180)) },
     rating, reviews,
   })),

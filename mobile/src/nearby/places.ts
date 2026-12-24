@@ -14,12 +14,10 @@ export type Place = {
 export type PlaceSource = {
   /** Shown under the places: whose they are. */
   credit: string;
-  /** The middle of a neighbourhood or a city. null: there is no such place. */
-  locate: (area: string) => Promise<Point | null>;
+  /** Where a neighbourhood, a city or a branch is. null: there is no such place. */
+  locate: (text: string) => Promise<Point | null>;
   /** The shops that sell a category, around a point. */
   search: (category: string, around: Point) => Promise<Place[]>;
-  /** The supermarket of the coming trip. Branches have no coordinates yet, so only the samples have one. */
-  trip?: Point;
 };
 
 export type Suggested = Place & { from: 'home' | 'trip'; meters: number };
@@ -92,9 +90,10 @@ export function openFinder(source: PlaceSource) {
   };
   return {
     credit: source.credit,
-    async suggest(category: string, area: string): Promise<Suggestions> {
-      const trip = source.trip ?? null;
-      const home = area ? await once(`area ${area}`, () => source.locate(area)) : null;
+    /** `area` is the household's, and `trip` the supermarket of the coming trip. Either may be empty. */
+    async suggest(category: string, { area, trip: branch }: { area: string; trip: string }): Promise<Suggestions> {
+      const locate = async (text: string) => (text ? once(`where ${text}`, () => source.locate(text)) : null);
+      const [home, trip] = await Promise.all([locate(area), locate(branch)]);
       const around = [home, trip].filter((point) => point !== null);
       if (!around.length) return { kind: area ? 'unknownArea' : 'noArea' };
       const found = await Promise.all(around.map((point) => (

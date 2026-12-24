@@ -66,9 +66,10 @@ The settings hold the `area`, a neighbourhood or a city (`settingsOf` in `mobile
 choice that was saved stays saved, but is neither shown nor used. For part 4, `forBasket` there gives the clubs, cards and least
 saving.
 
-Built in `mobile/src/nearby` and shown in `PlacePicker`, with invented places only: they appear when the app is started
-with `EXPO_PUBLIC_SAMPLE_PLACES=1`, and otherwise nothing is offered. Missing: a real source (`docs/PLACES.md`), and where the
-supermarket of the trip is: branches have no coordinates, and only an accepted split says where the household is going.
+Built in `mobile/src/nearby` and shown in `PlacePicker`. The shops come from Google Places through the function
+`supabase/functions/places` (`docs/PLACES.md`), and nothing is offered until it is deployed with a key (`docs/SETUP.md`).
+`EXPO_PUBLIC_SAMPLE_PLACES=1` shows invented shops instead. The supermarket of the trip counts only after a split was
+accepted, because nothing else says where the household is going. Not tried on real places yet.
 
 ## 6. What is about to run out
 
