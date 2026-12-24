@@ -24,13 +24,9 @@ export const askPrices = (supabase: Supabase): Ask => async (wanted) => {
 /** An answer, with the list it was worked out for and the time of its prices. */
 export type Shown = { answer: Answer; lines: Lines; now: string };
 
-/**
- * Where to shop for these lines. The prices are fetched again only when other products are asked about or the app comes
- * back; whatever else changes is worked out here. The last answer stays while the next one is on its way.
- */
-export function useAnswer(ask: Ask, lines: Lines, settings: Settings) {
+/** The prices of what is asked about, a `wantedFor` as text. They are fetched again when it changes or the app comes back. */
+export function usePrices(ask: Ask | null, wanted: string) {
   const [prices, setPrices] = useState<{ wanted: string; prices: Prices } | null>(null);
-  const [shown, setShown] = useState<(Shown & { input: string }) | null>(null);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const retry = () => setTries((count) => count + 1);
@@ -40,14 +36,26 @@ export function useAnswer(ask: Ask, lines: Lines, settings: Settings) {
     return () => active.remove();
   }, []);
 
-  const wanted = JSON.stringify(wantedFor(lines.lines));
   useEffect(() => {
+    if (!ask) return;
     let current = true;
     setFailed(false);
     ask(JSON.parse(wanted) as Wanted).then(
       (found) => { if (current) setPrices({ wanted, prices: found }); }, () => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [ask, wanted, tries]);
+
+  return { prices, failed, retry };
+}
+
+/**
+ * Where to shop for these lines. The prices are fetched again only when other products are asked about or the app comes
+ * back; whatever else changes is worked out here. The last answer stays while the next one is on its way.
+ */
+export function useAnswer(ask: Ask, lines: Lines, settings: Settings) {
+  const [shown, setShown] = useState<(Shown & { input: string }) | null>(null);
+  const wanted = JSON.stringify(wantedFor(lines.lines));
+  const { prices, failed, retry } = usePrices(ask, wanted);
 
   const { benefits, away, secondStop, leastSaving } = settings;
   const input = JSON.stringify([lines, benefits, away, secondStop, leastSaving]);
