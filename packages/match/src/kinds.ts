@@ -24,10 +24,10 @@ const PACKING = phrases(`בקרטון, קרטון, בבקבוק, בקבוק, ב�
 const OTHER_THING = new Set(phrases(`סויה, שקדים, קוקוס, גוף, לפנים, שיער, לשיער, ידיים, למדיח, מדיח, לכלב, לכלבים, לחתול, לחתולים, כלב, חתול, לתינוק, תינוק, לתינוקות, לילדים,
   למבוגרים, מבוגרים, בטעם, מרוכז, ממותק, אבקה, אבקת, למריחה, מיובשת, מיובש, מיובשות, מיובשים, קפוא, קפואה, קפואים, קפואות, מטוגן, מטוגנת, מרוסקות, מרוסק,
   שימורים, במלח, בחומץ, חמוץ, חמוצים, כבוש, קר, גלידה, חטיף, סוכריות, מעדן, רוטב, מיץ, מרק, סלט, תרכיז, רסק, לח, רצפה, לרצפה, מזוקקים, יבש, קפסולות,
-  נטול, ללא, לייט, דיאט, זירו, כוסמין, גלוטן, אורגני, וניל, שומשום, זית, תירס, חום, תופח, מלא, זיתים, מלוחה, מתוקה, תות, אפרסק, מיני, מתנת, סגול, ירוק, שרי, שוקולד`));
+  נטול, ללא, לייט, דיאט, זירו, כוסמין, גלוטן, אורגני, וניל, שומשום, זית, תירס, חום, תופח, מלא, זיתים, מלוחה, מתוקה, תות, לימון, אפרסק, מיני, מתנת, סגול, ירוק, שרי, שוקולד`));
 
 // The plain sort of many things. It tells one product from another, but makes none of them less ordinary.
-const EVERYDAY = new Set(phrases(`לבן, לבנה, חיטה, דק, דקה, אחיד, שחור`));
+const EVERYDAY = new Set(phrases(`לבן, לבנה, חיטה, דק, דקה, אחיד, שחור, שמפיניון, שמפניון, אפויים`));
 
 // Two ways to write one thing, the first written as the second.
 const SAME = `גבינת קוטג: קוטג / גב: גבינה / גבינת עמק: גבינה צהובה עמק / סבון כלים: נוזל כלים / סבון לכלים: נוזל כלים / נוזל לכלים: נוזל כלים /
@@ -70,9 +70,18 @@ export const isOtherThing = (word: string): boolean => OTHER_THING.has(word);
 /** Says nothing about how ordinary the product is. */
 export const isEveryday = (word: string): boolean => EVERYDAY.has(word) || /%$|^[\d.]+$|^[a-z]$/.test(word);
 
-/** A name to show: single spaces, and the percent sign after its number. */
+/** What the files write where a maker is not known. */
+const NO_MAKER = new Set(['לא ידוע', 'unknown', 'כללי', 'משתנה', 'יצור עצמי', 'ייצור עצמי']);
+
+/** The maker to show, or '' when the file only fills the place. */
+export function makerOf(manufacturer: string): string {
+  const maker = manufacturer.trim();
+  return /[a-zא-ת]/i.test(maker) && !NO_MAKER.has(maker.toLowerCase()) && !maker.startsWith('המלצת קופאית') ? maker : '';
+}
+
+/** A name to show: single spaces, the percent sign after its number, and no "on sale" in front. */
 export function cleanName(name: string): string {
-  return name.replace(/(?<!\d\s?)%\s*(\d+(?:\.\d+)?)/g, '$1% ').replace(/(\d)\s+%/g, '$1%')
-    .replace(/(\d%?)(?=[א-ת])/g, '$1 ').replace(/(\d%)(?=\d)/g, '$1 ')
+  return name.replace(/^\s*\*\s*מבצע\s*\*/, '').replace(/(?<!\d\s?)%\s*(\d+(?:\.\d+)?)/g, '$1% ').replace(/(\d)\s+%/g, '$1%')
+    .replace(/(\d%?)(?=[א-ת])/g, '$1 ').replace(/(\d%)(?=\d)/g, '$1 ').replace(/([א-ת]{2})(?=\d)/g, '$1 ')
     .replace(/[_|~^]+/g, ' ').replace(/^[\s\-.,*]+|[\s\-.,*]+$/g, '').replace(/\s+/g, ' ');
 }
