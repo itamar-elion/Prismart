@@ -24,6 +24,7 @@ test('the server keeps exactly what the phone showed, and sending twice changes 
   state = choose(state, 'secondStop', false, 1000);
   state = choose(state, 'leastSaving', 35.5, 1000);
   state = choose(state, 'area', 'שכונה', 1000);
+  state = choose(state, 'budget', 2400, 1000);
   state = putBenefit(state, benefit({ off: { percent: 7.25 } }), 1000);
   state = putBenefit(state, benefit({ off: { amount: 15 }, cap: 60, min: 150.5, shownOn: 'receipt' }), 1000);
   state = hidePlace(state, { id: 'keshet', name: 'קשת טעמים' }, 1000);
@@ -72,6 +73,13 @@ test('for each choice the latest wins, whatever order they arrive in', async () 
   assert.deepEqual(settingsOf({ saved: late, queue: [] }).benefits, []);
 });
 
+test('a budget can be taken back', async () => {
+  const { owner, home } = await household();
+  const set = choose(NOTHING_SET, 'budget', 2400, 1);
+  const saved = await sync(owner, home, choose(set, 'budget', 0, 2).queue);
+  assert.deepEqual(saved, [{ key: 'budget', value: 0, at: 2 }]);
+});
+
 test('a phone whose clock runs ahead does not block the others', async () => {
   const { owner, home } = await household();
   await sync(owner, home, [{ key: 'kosher', value: 'kosher', at: Date.now() + 86_400_000 }]);
@@ -88,7 +96,8 @@ test('nonsense is skipped without holding up the rest', async () => {
   const bad: unknown[] = [
     null, 7, {}, { key: 'kosher' }, { key: 'kosher', value: 'any' }, { key: 'kosher', value: 'maybe', at: 1 },
     { key: 'kosher', value: null, at: 1 }, { key: 'secondStop', value: 'yes', at: 1 }, { key: 'leastSaving', value: -5, at: 1 },
-    { key: 'leastSaving', value: 1e9, at: 1 }, { key: 'area', value: 5, at: 1 }, { key: 'other', value: 1, at: 1 },
+    { key: 'leastSaving', value: 1e9, at: 1 }, { key: 'area', value: 5, at: 1 },
+    { key: 'budget', value: -1, at: 1 }, { key: 'budget', value: 100_001, at: 1 }, { key: 'budget', value: null, at: 1 }, { key: 'other', value: 1, at: 1 },
     { key: 'benefit:x', value, at: 1 }, { key: 'benefit:x', value: null, at: 1 }, { value: null, at: 1 },
     { key: 'away:', value: 'x', at: 1 }, { key: 'away:a', value: ' ', at: 1 }, { key: 'away:a', value: 7, at: 1 }, { key: 'away:a:b:c', value: 'x', at: 1 },
     { key: 'away:a b', value: null, at: 1 }, { key: 'trips', value: null, at: 1 },

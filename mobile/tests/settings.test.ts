@@ -12,7 +12,7 @@ import type { Choice, OwnBenefit, SettingsState } from '../src/settings/settings
 const card: OwnBenefit = { id: 'a', chain: 'shufersal', off: { percent: 7 }, cap: null, min: null, shownOn: 'card' };
 
 test('whoever never opened the settings gets the defaults', () => {
-  assert.deepEqual(settingsOf(NOTHING_SET), { kosher: 'any', secondStop: true, leastSaving: 20, area: '', benefits: [], away: [], trip: null });
+  assert.deepEqual(settingsOf(NOTHING_SET), { kosher: 'any', secondStop: true, leastSaving: 20, area: '', budget: 0, benefits: [], away: [], trip: null });
   assert.deepEqual(forBasket(settingsOf(NOTHING_SET)), { household: { clubs: [], benefits: [] }, threshold: 20 });
 });
 
