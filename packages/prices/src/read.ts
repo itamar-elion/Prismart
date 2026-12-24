@@ -1,7 +1,8 @@
 import type { Chain } from './chains.ts';
 import { decode } from './decode.ts';
 import { type Branch, inJerusalem, type Item, parseBranches, parseItems } from './parse.ts';
-import { openPortal, type Portal, type RemoteFile } from './portals.ts';
+import known from './known-branches.json' with { type: 'json' };
+import { NoBranchesFile, openPortal, type Portal, type RemoteFile } from './portals.ts';
 import { parsePromos, type Promo } from './promos.ts';
 
 export type BranchPrices = { branch: Branch; items: Item[]; promos: Promo[]; priceFile: string; promoFile: string | null };
@@ -12,6 +13,8 @@ export type Options = {
   keep?: (chain: Chain, name: string, data: Uint8Array) => Promise<void>;
   /** At most this many branches. */
   limit?: number;
+  /** The branches to go by while the portal has no list of them. */
+  known?: Branch[];
   save: (chain: Chain, prices: BranchPrices) => Promise<void>;
 };
 
@@ -35,7 +38,12 @@ export async function readChain(chain: Chain, options: Options): Promise<{ branc
   let priceFiles: Map<string, RemoteFile>;
   let promoFiles: Map<string, RemoteFile>;
   try {
-    branches = parseBranches(await read(await portal.branches())).filter(inJerusalem).slice(0, options.limit);
+    const list = async () => parseBranches(await read(await portal.branches())).filter(inJerusalem);
+    const remembered = options.known ?? (known as Record<string, Branch[]>)[chain.key];
+    branches = (await list().catch((error: unknown) => {
+      if (error instanceof NoBranchesFile && remembered?.length) return remembered;
+      throw error;
+    })).slice(0, options.limit);
     if (!branches.length) return { branches, failures };
     const ids = branches.map((branch) => branch.storeId);
     priceFiles = await portal.files('PriceFull', ids);

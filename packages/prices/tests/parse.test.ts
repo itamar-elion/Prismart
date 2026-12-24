@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deflateRawSync, gzipSync } from 'node:zlib';
 import { decode } from '../src/decode.ts';
-import { fileStoreAndTime, inJerusalem, newest, parseBranches, parseItems } from '../src/parse.ts';
+import { fileStoreAndTime, inJerusalem, isBarcode, newest, parseBranches, parseItems } from '../src/parse.ts';
 
 const ITEMS = `<?xml version="1.0" encoding="utf-8"?><Root><Items Count="4">
-<Item><ItemCode>07290000000017</ItemCode><ItemNm>קמח &amp; "לבן"</ItemNm><ManufacturerName/><Quantity>1.00</Quantity><UnitQty>ק"ג</UnitQty><bIsWeighted>0</bIsWeighted><ItemPrice>4.90</ItemPrice></Item>
+<Item><ItemCode>07290000066318</ItemCode><ItemNm>קמח &amp; "לבן"</ItemNm><ManufacturerName/><Quantity>1.00</Quantity><UnitQty>ק"ג</UnitQty><bIsWeighted>0</bIsWeighted><ItemPrice>4.90</ItemPrice></Item>
 <Item><ItemCode>3329</ItemCode><ItemName><![CDATA[עגבניות <שרי>]]></ItemName><bIsWeighted>1</bIsWeighted><ItemPrice>6.9</ItemPrice></Item>
 <Item><ItemCode>7290000000024</ItemCode><ItemName>free</ItemName><ItemPrice>0</ItemPrice></Item>
 </Items></Root>`;
@@ -26,7 +26,7 @@ test('items are read whatever the packing and the encoding', async () => {
   for (const data of [Buffer.from(ITEMS), gzipSync(ITEMS), zip(ITEMS), utf16, gzipSync(utf16)]) {
     const items = parseItems(await decode(new Uint8Array(data)));
     assert.deepEqual(items.map((i) => [i.code, i.barcode, i.name, i.price, i.weighted]), [
-      ['7290000000017', '7290000000017', 'קמח & "לבן"', 4.9, false],
+      ['7290000066318', '7290000066318', 'קמח & "לבן"', 4.9, false],
       ['3329', null, 'עגבניות <שרי>', 6.9, true],
     ]);
   }
@@ -43,7 +43,9 @@ test('a Jerusalem street in another city is not Jerusalem', () => {
     <Store><StoreId>2</StoreId><StoreName>יפו</StoreName><Address>שדרות ירושלים 10</Address><City>5000</City></Store>
     <Store><StoreId>3</StoreId><StoreName>סניף</StoreName><Address>שד' ירושלים 10</Address><City>0</City></Store>
     <Store><StoreId>4</StoreId><StoreName>ירושלים מרכז</StoreName><Address>unknown</Address><City>0</City></Store>
-    <Store><StoreId>5</StoreId><StoreName>רמות</StoreName><Address>x</Address><City>ירושלים</City></Store></Stores>`);
+    <Store><StoreId>5</StoreId><StoreName>רמות</StoreName><Address>x</Address><City>ירושלים</City></Store>
+    <Store><StoreId>6</StoreId><StoreName>מוצקין</StoreName><Address>ירושלים 1</Address><City>0</City></Store>
+    <Store><StoreId>7</StoreId><StoreName>וולט ירושלים</StoreName><Address>x</Address><City>3000</City></Store></Stores>`);
   assert.deepEqual(branches.filter(inJerusalem).map((b) => b.storeId), ['1', '4', '5']);
 });
 
@@ -52,4 +54,9 @@ test('both kinds of file names give the branch and the time, and the newest wins
   assert.deepEqual(fileStoreAndTime('PriceFull7290785400000-025-202609220010.gz'), { storeId: '25', time: '202609220010' });
   assert.deepEqual([...newest(['P1-001-044-20260922-120023.gz', 'P1-001-044-20260923-010000.gz', 'P1-001-044-20260921-230000.gz'])],
     [['44', 'P1-001-044-20260923-010000.gz']]);
+});
+
+test('a chain\'s own number is not taken for a barcode', () => {
+  for (const real of ['7290000066318', '10900035187', '3400500', '3402809']) assert.ok(isBarcode(real), real);
+  for (const own of ['1022788', '1022801', '7290000066317', '3329']) assert.ok(!isBarcode(own), own);
 });

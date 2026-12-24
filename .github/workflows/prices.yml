@@ -10,7 +10,7 @@ on:
         description: Branches of each chain
         default: '1'
   push:
-    branches: [feature/chain-prices]
+    branches: ['try-prices/**']
 permissions:
   contents: read
 concurrency: prices
@@ -29,7 +29,7 @@ jobs:
           LIMIT: ${{ inputs.limit || '1' }}
         run: |
           read -ra chains <<< "$CHAINS"
-          npm run -s prices -- "${chains[@]}" --limit "$LIMIT" --keep
+          npm run -s prices -- "${chains[@]}" --limit "$LIMIT" --keep --branches
       - uses: actions/upload-artifact@v4
         if: always()
         with:

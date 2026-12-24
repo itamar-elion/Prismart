@@ -15,10 +15,13 @@ export interface Portal {
 const starts = (name: string, prefix: string) => name.toLowerCase().startsWith(prefix.toLowerCase());
 const fileName = (url: string) => new URL(url).pathname.split('/').pop()!;
 
+/** Some chains put the list of branches up for only part of the day. */
+export class NoBranchesFile extends Error {}
+
 /** `Stores<chain>-...-<date>`: the last by name is the newest. */
 function lastStores<T>(files: T[], name: (file: T) => string, chain: Chain): T {
   const last = files.filter((f) => starts(name(f), 'stores')).sort((a, b) => (name(a) < name(b) ? -1 : 1)).pop();
-  if (!last) throw new Error(`${chain.name}: the portal lists no branches file`);
+  if (!last) throw new NoBranchesFile(`${chain.name}: the portal lists no branches file`);
   return last;
 }
 
@@ -101,7 +104,7 @@ function carrefour(chain: Chain, http: Http): Portal {
       for await (const { folder, names } of recent()) {
         if (names.some((n) => starts(n, 'stores'))) return file(folder, lastStores(names, (n) => n, chain));
       }
-      throw new Error(`${chain.name}: the portal lists no branches file`);
+      throw new NoBranchesFile(`${chain.name}: the portal lists no branches file`);
     },
     async files(kind, storeIds) {
       const out = new Map<string, RemoteFile>();
