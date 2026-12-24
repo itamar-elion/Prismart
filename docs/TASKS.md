@@ -46,8 +46,17 @@ Read the price and promotion files the chains must publish by law, every morning
 ## 5. Places nearby
 
 When a category is bought at a regular shop and the household has none yet, suggest a few, such as a butcher near home or
-near the supermarket of the coming trip. Being defined with the owner: which kinds of shops, near what, and what makes
-one worth suggesting.
+near the supermarket of the coming trip. Decided with the owner:
+
+- Butchers, greengrocers, bakeries, delicatessens and fishmongers, near home and near the supermarket of the trip.
+- Ordered by distance and rating, and only places with enough reviews. Parking is left out.
+- Offered once, when there is no regular shop yet; what is chosen becomes the regular one. After that only on request,
+  through a button for other places nearby.
+- Kosher is a filter. A place whose status is unknown is not shown when kosher was asked for.
+
+The settings already hold what this needs: `kosher` applies to every place with food, and `area` is a neighbourhood or a
+city (`settingsOf` in `mobile/src/settings/settings.ts`). `PlacePicker` is where suggestions will show. For part 4,
+`forBasket` there gives the clubs, cards and least saving.
 
 ## 6. What is about to run out
 

@@ -13,4 +13,7 @@ export const LOCAL_LIST = 'list:local';
 /** What was bought with that list. */
 export const LOCAL_HISTORY = 'history:local';
 export const listKey = (user: string, home: string) => `list:${user}:${home}`;
+
+export const LOCAL_SETTINGS = 'settings:local';
+export const settingsKey = (user: string, home: string) => `settings:${user}:${home}`;
 export const historyKey = (user: string, home: string) => `history:${user}:${home}`;

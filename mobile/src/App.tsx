@@ -11,11 +11,13 @@ import type { ListStore } from './list/store.ts';
 import { useList } from './list/useList.ts';
 import { useProducts } from './match/useProducts.ts';
 import { useHistory } from './runout/useHistory.ts';
+import { useSettings } from './settings/useSettings.ts';
 import { supabase } from './supabase.ts';
 import type { Supabase } from './supabase.ts';
 import { Button, Rtl, Txt } from './ui/basics.tsx';
 import { HouseholdSheet, NoHousehold } from './ui/Household.tsx';
 import { ListScreen } from './ui/ListScreen.tsx';
+import { SettingsScreen } from './ui/Settings.tsx';
 import { color } from './ui/theme.ts';
 import { Centered, Welcome } from './ui/Welcome.tsx';
 
@@ -34,7 +36,10 @@ export function App() {
 function PhoneOnly() {
   const list = useList(null);
   const history = useHistory(list, null);
-  return list && <ListScreen list={list} history={history} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
+  const settings = useSettings(null);
+  const [open, setOpen] = useState(false);
+  if (open && list && settings) return <SettingsScreen settings={settings} list={list} onClose={() => setOpen(false)} />;
+  return list && <ListScreen list={list} history={history} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
 }
 
 function Account({ supabase }: { supabase: Supabase }) {
@@ -72,12 +77,20 @@ type SharedProps = {
 
 function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: SharedProps) {
   const list = useList({ supabase, user, home });
+  const settings = useSettings({ supabase, user, home });
   const products = useProducts(supabase);
   const history = useHistory(list, { supabase, user, home });
   const [menu, setMenu] = useState(false);
+  const [open, setOpen] = useState(false);
   return (
     <>
-      {list && <ListScreen list={list} products={products} history={history} onMenu={() => setMenu(true)} />}
+      {open && list && settings
+        ? <SettingsScreen settings={settings} list={list} onClose={() => setOpen(false)} onAccount={() => setMenu(true)} />
+        : list && (
+          <ListScreen
+            list={list} products={products} history={history} onSettings={() => setOpen(true)} onMenu={() => setMenu(true)}
+          />
+        )}
       {list && <DeniedWatch list={list} onDenied={onDenied} />}
       {menu && (
         <HouseholdSheet

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { carryOver, restore, view } from './list/list.ts';
 import { carryOver as carryHistory, restore as restoreHistory } from './runout/history.ts';
-import { historyKey, listKey, LOCAL_HISTORY, LOCAL_LIST, storage } from './storage.ts';
+import { carrySettings, settingsModel } from './settings/settings.ts';
+import { historyKey, listKey, LOCAL_HISTORY, LOCAL_LIST, LOCAL_SETTINGS, settingsKey, storage } from './storage.ts';
 import type { Supabase } from './supabase.ts';
 
 /** The household to show: undefined while finding out, null when the person has none yet. */
@@ -34,7 +35,7 @@ export function useHome(supabase: Supabase, user: string) {
   return { home, failed, refresh, choose };
 }
 
-/** Opens a household, and brings along the list and the purchases that were kept on this phone until now. */
+/** Opens a household, and brings along the list, the purchases and the settings that were kept on this phone until now. */
 export async function createHome(supabase: Supabase, user: string, id: string): Promise<string> {
   const { error } = await supabase.rpc('create_household', { p_id: id });
   if (error) throw error;
@@ -47,6 +48,11 @@ export async function createHome(supabase: Supabase, user: string, id: string): 
     await storage.set(historyKey(user, id), JSON.stringify(past.history));
     await storage.remove(LOCAL_LIST);
     await storage.remove(LOCAL_HISTORY);
+  }
+  const settings = carrySettings(settingsModel.restore(await storage.get(LOCAL_SETTINGS)));
+  if (settings.queue.length) {
+    await storage.set(settingsKey(user, id), JSON.stringify(settings));
+    await storage.remove(LOCAL_SETTINGS);
   }
   return id;
 }
