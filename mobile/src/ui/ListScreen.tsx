@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { category, exampleShop, sameName } from '../list/categories.ts';
+import { doubled, join, joinedQuantity, unjoin } from '../list/doubles.ts';
 import { boughtItems, groups, placeOf, shops as namedShops, unanswered } from '../list/groups.ts';
 import type { Group } from '../list/groups.ts';
 import { addItem, buy, editItem, removeItems, restoreItems, setMatch, setPlace, unbuy, view } from '../list/list.ts';
@@ -76,6 +77,7 @@ export function ListScreen({
   const bought = boughtItems(shown);
   const shops = namedShops(shown.places);
   const question = unanswered(shown);
+  const twice = doubled(shown.items);
   const tintOf = ({ place, second }: Group) => (second ? SECOND : placeColor(place, shops));
   const waiting = status === 'waiting' && state.queue.length > 0;
 
@@ -118,6 +120,16 @@ export function ListScreen({
       run: () => list.change((now) => editItem(now, there, Date.now(), { quantity })),
     });
     return false;
+  };
+  const joinRows = (rows: Item[]) => {
+    const quantity = joinedQuantity(rows);
+    list.change((now) => join(now, rows, Date.now()));
+    setBar({
+      text: `נשאר ברשימה: ${rows[0]!.name}${quantity === 1 ? '' : ` ×${quantity}`}`,
+      action: 'ביטול',
+      run: () => list.change((now) => unjoin(now, rows, Date.now())),
+    });
+    setOpen(null);
   };
   const match = (item: Item, choice: Choice | null) => {
     list.change((now) => setMatch(now, item.name, choice, Date.now()));
@@ -187,6 +199,12 @@ export function ListScreen({
                   key={question} category={question} shops={shops} nearby={nearby} example={exampleShop(question)}
                   onChoose={(place) => list.change((now) => setPlace(now, question, place, Date.now()))}
                 />
+              </View>
+            )}
+            {twice && !writing && (
+              <View style={styles.twice}>
+                <Txt style={styles.shrink}>{`${twice[0]!.name} מופיע ברשימה יותר מפעם אחת.`}</Txt>
+                <Button label="לאחד" tone="plain" accessibilityLabel={`לאחד: ${twice[0]!.name}`} style={styles.clear} onPress={() => joinRows(twice)} />
               </View>
             )}
             {which && !question && !writing && (
@@ -275,6 +293,7 @@ const styles = StyleSheet.create({
   body: { gap: 20, paddingHorizontal: 18, paddingTop: 16 },
   waiting: { fontSize: 15, lineHeight: 21, color: color.muted },
   question: { gap: 12, padding: 16, borderRadius: 18, backgroundColor: color.violetPale },
+  twice: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   questionText: { fontFamily: font.label, fontSize: 18 },
   empty: { color: color.muted, paddingTop: 4 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
