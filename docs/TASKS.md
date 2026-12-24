@@ -1,0 +1,42 @@
+# The first version, for one household
+
+A shared shopping list that knows what things cost, and says where to shop.
+
+| Part | What |
+|---|---|
+| `mobile` | Expo app, tried in Expo Go |
+| Supabase | Sign-in, the database, and live updates between the household's phones |
+| `worker` | Cloudflare Worker: a daily job that reads the chains' price files, and the API that works out where to shop |
+
+## 1. Prices
+
+Read the price and promotion files the chains must publish by law, every morning, for the branches in Jerusalem.
+
+- Four portals: Shufersal, publishedprices.co.il (Rami Levy, Osher Ad, Yohananof, Tiv Taam and more), Carrefour, Bina.
+- One step per branch, so a failure repeats only that branch. Files can be missing at night, while they are replaced.
+- **Done when** every chosen branch has today's prices, and a sample matches the shelf.
+
+## 2. The shared list
+
+- Google sign-in, and a link that invites a second person into the household.
+- An item has a name, a quantity, a category guessed from the name, and a place. A category can always go to one shop.
+- Add, change the quantity, mark as bought, delete. Works without reception and catches up later.
+- Keep the date of every purchase: it is the base for guessing what is about to run out.
+- **Done when** the household used only this list for a week.
+
+## 3. Matching products
+
+- The first time an item is added, offer three or four real products. The choice is kept. "Any brand" is a choice too.
+- Chains are joined by barcode. Private labels have no shared barcode, so they count only under "any brand".
+- **Done when** 100 products the household buys are matched, each with a price in at least two chains.
+
+## 4. Where to shop
+
+- Price the whole basket at each branch, with only the discounts and clubs the household has.
+- Group the items that are cheaper elsewhere by branch. Suggest a second trip only above a saving the user sets, and
+  never more than one extra stop.
+- **Done when** the estimate for a real trip is within a few percent of the receipt.
+
+## Later
+
+Guessing what ran out, reading receipts and learning from the gaps, prices from small shops, banners.
