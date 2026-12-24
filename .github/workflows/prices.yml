@@ -26,10 +26,10 @@ jobs:
       - name: Read the prices
         env:
           CHAINS: ${{ inputs.chains }}
-          LIMIT: ${{ inputs.limit || '1' }}
+          LIMIT: ${{ inputs.limit || '200' }}
         run: |
           read -ra chains <<< "$CHAINS"
-          npm run -s prices -- "${chains[@]}" --limit "$LIMIT" --keep --branches
+          time npm run -s prices -- "${chains[@]}" --limit "$LIMIT" --keep --branches
       - uses: actions/upload-artifact@v4
         if: always()
         with:
