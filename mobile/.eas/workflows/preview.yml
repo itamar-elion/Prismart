@@ -1,0 +1,20 @@
+# Publishes what is on dev as a preview that opens in Expo Go. Expo runs it after every push to dev; [eas skip] in the
+# commit message skips one. It needs the Expo GitHub App on this repository, with the base directory set to `mobile`.
+name: Preview
+
+on:
+  push:
+    branches: ['dev']
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ workflow.filename }}-${{ github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  publish:
+    name: Publish the preview
+    type: update
+    environment: preview
+    params:
+      channel: preview
