@@ -15,11 +15,25 @@ ignores. Nothing is written to the database without `--save`. `npm run prices --
   08:05). Until the list is up, `packages/prices/src/known-branches.json` stands in for it; `--branches` prints it.
 - Clubs and cards are kept with each promotion. Coupons, gifts of another product and deals by weight are left out.
 
-## Where the daily job runs: open
+## The daily job on Cloudflare: the design
 
-Cloudflare's free plan gives a Worker 10 ms of processor time, for a Workflow step too. Reading one branch takes more
-than that. The job can run on a paid Workers plan, or somewhere else that can reach the portals.
+Measured on 2026-12-24, from GitHub: 75 Jerusalem branches, 337,000 prices and 46,000 promotions in under three minutes,
+nearly all of it waiting. Reading took 8.7 seconds of processor time, about 0.12 for a branch.
 
-Tried from GitHub on 2026-12-24: publishedprices, Shufersal and Bina answer. Carrefour's portal does not accept the
-connection, probably because it is not from Israel. A push to a branch named `try-prices/...` runs it again; so does
-the Run workflow button once the workflow is on the default branch.
+- **Plan:** Workers Paid, 5 dollars a month for the account. The free plan allows 10 ms of processor time a run, a tenth
+  of one branch. The paid plan includes 30 million ms a month; this needs about 0.3 million.
+- **Start:** a Cron Trigger in the morning starts a Workflow. A second one after 20:05 Israel time catches Rami Levy's list
+  of branches, which is then remembered in the database instead of `known-branches.json`. Cron times are in UTC.
+- **Work:** one step lists a chain's files, then one step for each branch downloads, reads and saves it. A step that fails
+  is tried again alone. One file at a time: the largest seen is 9.2 MB unpacked, and a Worker has 128 MB.
+- **Skip what is known:** a branch whose file name was already saved is not read again.
+- **Save:** `save_branch_prices` in one call. Only prices that changed are written.
+- **Secret:** the Supabase secret key, as a Worker secret. Never in git or the app.
+- **Tell:** a branch that has not been updated for two days is shown as old in the app, and is not recommended.
+
+**Open: Carrefour.** Its portal answers from a home in Israel (checked: 147 branches, four of them in Jerusalem) and not
+from GitHub. Cloudflare can run a Worker near Tel Aviv (`"placement": { "region": "aws:il-central-1" }`; a cron run is not
+placed, so it has to call the Worker through a service binding), but whether the portal then answers has to be tried with
+one small Worker. If it does not: a computer in Israel runs `npm run prices -- carrefour --save` once a day.
+
+**Until then** the GitHub workflow can do the same job for free, without Carrefour: about 90 minutes a month.
