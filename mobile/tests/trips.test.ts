@@ -2,11 +2,16 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { addItem, buy, EMPTY, setPlace, view } from '../src/list/list.ts';
 import type { Item, ListState } from '../src/list/list.ts';
+import type { ListStore } from '../src/list/store.ts';
+import { NOTHING_SET } from '../src/settings/settings.ts';
+import type { SettingsStore } from '../src/settings/useSettings.ts';
+import { ticksInTrip } from '../src/trips/atHome.ts';
 import { aisleOrder, aisles, recentShops, toBuy } from '../src/trips/shopping.ts';
 import {
   carryTrips, closeForgotten, deleteTrip, finishedTrips, finishTrip, FORGOTTEN_MS, goTo, NO_TRIPS, openTrip, putLine, removeLine,
-  reopenTrip, setEstimate, setPaidTotal, tripById, tripsModel,
+  needsPrices, reopenTrip, setEstimate, setPaidTotal, tripById, tripsModel,
 } from '../src/trips/trips.ts';
+import type { TripsStore } from '../src/trips/useTrips.ts';
 import type { Estimate, Trip, TripLine, TripShop, TripsState } from '../src/trips/trips.ts';
 
 const SHOP: TripShop = { id: 'shufersal:1', chain: 'shufersal', name: 'שופרסל' };
@@ -20,7 +25,37 @@ const estimate = (total: number, prices: Record<string, number>): Estimate => ({
     [id, { code: `7${id}`, product: id, byWeight: false, amount: 1, unit: price, regular: price, price, promo: null }])),
 });
 
+test('a tick on the list counts in the trip that is going on, unless it is bought elsewhere', () => {
+  let list = addItem(addItem(EMPTY, 'rice', START, { name: 'אורז', quantity: 2, category: 'pantry' }), 'bread', START, { name: 'לחם', quantity: 1, category: 'bread' });
+  list = setPlace(list, 'bread', 'המאפייה', START);
+  let state = goTo(NO_TRIPS, 'a', SHOP, START);
+  const trips = { get: () => ({ state }), change: (edit: (now: TripsState) => TripsState) => { state = edit(state); } } as unknown as TripsStore;
+  const tick = ticksInTrip({ get: () => ({ state: list }) } as unknown as ListStore, trips, { get: () => ({ state: NOTHING_SET }) } as unknown as SettingsStore);
+  const [rice, bread] = ['rice', 'bread'].map((id) => view(list).items.find((item) => item.id === id)!) as [Item, Item];
+  tick(rice, START + 1);
+  tick(bread, START + 2);
+  assert.deepEqual(openTrip(state)!.lines.map(({ id, quantity }) => [id, quantity]), [['rice', 2]]);
+  tick(rice, null);
+  assert.deepEqual(openTrip(state)!.lines, []);
+  state = finishTrip(state, 'a', START + 3);
+  const ended = state;
+  tick(rice, START + 4);
+  assert.equal(state, ended);
+});
+
 describe('a trip', () => {
+  test('is priced later when it ended without prices, or when something was added to it', () => {
+    const end = START + 10;
+    const needs = (state: TripsState, now = end) => needsPrices(finishedTrips(state)[0]!, now);
+    const bare = finishTrip(started(line('x', START + 1), line('y', START + 2)), 'a', end);
+    assert.ok(needs(bare));
+    assert.ok(!needs(bare, end + 4 * 24 * 60 * 60 * 1000), 'the prices are of another day by now');
+    const priced = setEstimate(bare, 'a', estimate(500, { x: 500 }), end);
+    assert.ok(!needs(priced), 'y has no price here, and asking again would not help');
+    assert.ok(needs(putLine(priced, 'a', line('late', end + 5), end + 5)));
+    assert.ok(!needs(finishTrip(putLine(goTo(NO_TRIPS, 'b', { id: null, chain: null, name: 'המכולת' }, START), 'b', line('x', START), START), 'b', end)));
+  });
+
   test('is open until it ends, and holds its lines in the order they were ticked', () => {
     const state = removeLine(started(line('x', START + 3), line('y', START + 1), line('z', START + 2)), 'a', 'z', START + 4);
     assert.deepEqual(openTrip(state)!.lines.map(({ id }) => id), ['y', 'x']);

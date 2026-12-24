@@ -79,6 +79,10 @@ function walk({ lines, finishedAt }: Trip): string[] {
   return [...at.keys()].sort((a, b) => middle(a) - middle(b));
 }
 
+/** What was ticked, as a line that has no price yet. */
+export const toLine = ({ id, name, quantity, category }: Omit<Row, 'ticked'>, tickedAt: number): TripLine =>
+  ({ id, name, quantity, category, tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null, printed: null, gap: null });
+
 /** The items of a trip as the list holds bought items, for putting them back when the trip goes on. */
 export const asItems = (trip: AnyTrip): Item[] => trip.lines.filter(({ id }) => !isExtra(trip, id)).map(({ id, name, quantity, category, tickedAt }) =>
   ({ id, name, quantity, category, bought: tickedAt, created: tickedAt, clock: {} }));

@@ -22,6 +22,7 @@ import { setTrip } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
 import { currentTrip } from '../shop/trip.ts';
 import { useTrip } from '../shop/useTrip.ts';
+import type { OnTick } from '../trips/atHome.ts';
 import { Button, Icon, Txt } from './basics.tsx';
 import { Composer } from './Composer.tsx';
 import { ItemRow } from './ItemRow.tsx';
@@ -48,10 +49,11 @@ type Props = {
   onSettings?: () => void;
   /** Opens the answer to where to shop. */
   onWhere?: () => void;
+  onTick?: OnTick | null;
 };
 
 export function ListScreen({
-  list, products = null, history, nearby, settings = null, notice, onMenu, onSettings, onWhere,
+  list, products = null, history, nearby, settings = null, notice, onMenu, onSettings, onWhere, onTick,
 }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
@@ -94,16 +96,21 @@ export function ListScreen({
     setOpen(null);
     if (item.bought !== null) {
       setBar(null);
+      onTick?.(item, null);
       list.change((now) => unbuy(now, item, Date.now(), Crypto.randomUUID()));
       return;
     }
     const at = Date.now();
+    onTick?.(item, at);
     list.change((now) => buy(now, item, at));
     // The row leaves at once and the next one takes its place, so a slip of the finger is easy.
     setBar({
       text: `נקנה: ${item.name}`,
       action: 'ביטול',
-      run: () => list.change((now) => unbuy(now, { ...item, bought: at }, Date.now(), Crypto.randomUUID())),
+      run: () => {
+        onTick?.(item, null);
+        list.change((now) => unbuy(now, { ...item, bought: at }, Date.now(), Crypto.randomUUID()));
+      },
     });
   };
   const add = (item: Pick<Item, 'name' | 'quantity' | 'category'>) => {

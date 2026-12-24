@@ -1,6 +1,6 @@
 import { findMatch } from '@prismart/match';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { category } from '../list/categories.ts';
@@ -13,24 +13,28 @@ import { about, exact, products } from '../shop/text.ts';
 import { currentTrip } from '../shop/trip.ts';
 import type { Ask } from '../shop/useAnswer.ts';
 import type { Reader } from '../trips/reader.ts';
-import { aisleOrder, aisles, asItems, toBuy } from '../trips/shopping.ts';
+import { aisleOrder, aisles, asItems, toBuy, toLine } from '../trips/shopping.ts';
 import type { Row } from '../trips/shopping.ts';
 import {
   closeForgotten, deleteTrip, finishedTrips, finishTrip, FORGOTTEN_MS, goTo, openTrip, putLine, removeLine, reopenTrip,
   tripById,
 } from '../trips/trips.ts';
-import type { AnyTrip, Expected, TripLine, TripShop } from '../trips/trips.ts';
+import type { AnyTrip, Expected, TripShop } from '../trips/trips.ts';
 import type { Branch } from '../trips/useBranches.ts';
 import { usePricing } from '../trips/usePricing.ts';
 import type { TripsStore } from '../trips/useTrips.ts';
 import { Button, Icon, Txt } from './basics.tsx';
 import { LastMinute } from './LastMinute.tsx';
+import type { Draft } from './LastMinute.tsx';
 import { ShopPicker } from './ShopPicker.tsx';
 import { color, font } from './theme.ts';
 import { TripSummary } from './TripSummary.tsx';
 
 /** For so long the last trip is offered again, to add to it or to scan its receipt. */
 const RECENT_MS = 2 * 24 * 60 * 60 * 1000;
+
+/** A trip that was forgotten is closed too, but nobody waits for its summary. */
+const JUST_NOW_MS = 10 * 60 * 1000;
 
 export type ShoppingProps = {
   list: ListStore;
@@ -66,15 +70,22 @@ function clearBought({ list }: Pick<Stores, 'list'>, ids: string[]) {
   list.change((now) => removeItems(now, view(now).items.filter((item) => gone.has(item.id) && item.bought !== null), Date.now()));
 }
 
-const toLine = ({ id, name, quantity, category }: Omit<Row, 'ticked'>, tickedAt: number): TripLine =>
-  ({ id, name, quantity, category, tickedAt, code: null, price: null, priceFrom: 'estimate', expected: null, printed: null, gap: null });
-
 /** Choosing a shop, shopping in it, and what is left to do afterwards. */
 export function ShoppingScreen({ list, trips, settings, branches, ask, reader, summary, onSummary, onDone }: ShoppingProps) {
   const { state, ready } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const kept = useSyncExternalStore(trips.subscribe, trips.get, trips.get);
   const own = settingsOf(useSyncExternalStore(settings.subscribe, settings.get, settings.get).state);
   const [moving, setMoving] = useState(false);
+  const [text, onText] = useState('');
+  const draft = { text, onText };
+  const going = openTrip(kept.state)?.id ?? null;
+  const was = useRef<string | null>(null);
+  // Someone else ended the trip: what is left to do is the same as for whoever ended it.
+  useLayoutEffect(() => {
+    const ended = going === null && was.current !== null ? tripById(trips.get().state, was.current)?.finishedAt : null;
+    if (ended && Date.now() - ended < JUST_NOW_MS) onSummary(was.current);
+    was.current = going;
+  }, [going, trips, onSummary]);
 
   useEffect(() => {
     if (!kept.ready) return;
@@ -99,7 +110,7 @@ export function ShoppingScreen({ list, trips, settings, branches, ask, reader, s
     };
     return (
       <TripSummary
-        trip={ended} snapshot={snapshot} settings={own} ask={ask} reader={reader} change={trips.change}
+        trip={ended} draft={draft} snapshot={snapshot} settings={own} ask={ask} reader={reader} change={trips.change}
         onMatch={(name, choice) => list.change((now) => setMatch(now, name, choice, Date.now()))}
         onExtra={(item) => takeExtra({ list, trips }, ended, item)}
         onReopen={!open && Date.now() - ended.finishedAt < FORGOTTEN_MS ? reopen : null}
@@ -153,17 +164,14 @@ export function ShoppingScreen({ list, trips, settings, branches, ask, reader, s
     if (!item) return;
     list.change((now) => buy(now, item, at));
     trips.change((now) => putLine(now, open.id, toLine(row, at), at));
-    if (here.length === 1 && here[0]!.id === row.id) {
-      AccessibilityInfo.announceForAccessibility('הכול נקנה, הקנייה הסתיימה');
-      finish();
-    }
   };
 
   return (
     <InShop
-      key={open.id} trip={open} here={here} elsewhere={elsewhere} known={snapshot.items}
+      key={open.id} trip={open} draft={draft} here={here} elsewhere={elsewhere} known={snapshot.items}
       order={aisleOrder(past, open.shop)} matches={snapshot.matches} ask={ask} settings={own}
-      onTick={tick} onFinish={finish} onMove={() => setMoving(true)}
+      onTick={tick} onFinish={finish}
+      onAll={() => { AccessibilityInfo.announceForAccessibility('הכול נקנה, הקנייה הסתיימה'); finish(); }} onMove={() => setMoving(true)}
       onExtra={(item) => takeExtra({ list, trips }, open, item)}
       onCancel={() => trips.change((now) => deleteTrip(now, open.id, Date.now()))}
     />
@@ -171,13 +179,13 @@ export function ShoppingScreen({ list, trips, settings, branches, ask, reader, s
 }
 
 type InShopProps = {
-  trip: AnyTrip; here: Item[]; elsewhere: Item[]; known: Item[]; order: string[];
+  trip: AnyTrip; draft: Draft; here: Item[]; elsewhere: Item[]; known: Item[]; order: string[];
   matches: ReturnType<typeof view>['matches']; ask: Ask | null; settings: ReturnType<typeof settingsOf>;
-  onTick: (row: Row) => void; onFinish: () => void; onMove: () => void; onCancel: () => void;
+  onTick: (row: Row) => void; onFinish: () => void; onAll: () => void; onMove: () => void; onCancel: () => void;
   onExtra: (item: Pick<Item, 'name' | 'quantity' | 'category'>) => void;
 };
 
-function InShop({ trip, here, elsewhere, known, order, matches, ask, settings, onTick, onFinish, onMove, onCancel, onExtra }: InShopProps) {
+function InShop({ trip, draft, here, elsewhere, known, order, matches, ask, settings, onTick, onFinish, onAll, onMove, onCancel, onExtra }: InShopProps) {
   const insets = useSafeAreaInsets();
   const [more, setMore] = useState(false);
   const [others, setOthers] = useState(false);
@@ -187,6 +195,15 @@ function InShop({ trip, here, elsewhere, known, order, matches, ask, settings, o
   const expected = price([...here, ...trip.lines])?.lines;
   const basket = price(trip.lines);
   const all = here.length + trip.lines.length;
+  // The last tick ends the trip, whoever made it: when two people tick the last two, neither phone sees the last one alone.
+  const left = useRef<{ shop: string; ticked: number } | null>(null);
+  useEffect(() => {
+    if (here.length) left.current = { shop: trip.shop.name, ticked: trip.lines.length };
+    else if (left.current?.shop === trip.shop.name && trip.lines.length > left.current.ticked) {
+      left.current = null;
+      onAll();
+    }
+  }, [here.length, trip.shop.name, trip.lines.length]);
   const line = (row: Row) => (
     <ShopRow
       key={row.id} row={row} expected={expected?.get(row.id) ?? null}
@@ -223,7 +240,7 @@ function InShop({ trip, here, elsewhere, known, order, matches, ask, settings, o
           </View>
         ))}
 
-        <LastMinute known={known} onAdd={onExtra} />
+        <LastMinute {...draft} known={known} onAdd={onExtra} />
 
         {elsewhere.length > 0 && (
           <View>
