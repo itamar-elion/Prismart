@@ -1,4 +1,4 @@
-import { cleanName, isEveryday, isOtherThing, kindWords } from './kinds.ts';
+import { cleanName, isEveryday, isOtherThing, kindWords, makerOf } from './kinds.ts';
 import { readName } from './names.ts';
 import { comparable, showSize, sizeOf } from './size.ts';
 import type { Size } from './size.ts';
@@ -9,7 +9,12 @@ import { plain, termsOf, usualWords } from './words.ts';
 const LOOSE = new Set(['produce', 'meat', 'bread']);
 const MOST_BARCODES = 40;
 /** Parts of names that are written as one thing in two words. */
-const FORM_WORDS = ['תפוח', 'תפוחי', 'אדמה'];
+const FORM_WORDS = ['תפוח', 'תפוחי', 'אדמה', 'גבינת', 'גב'];
+/**
+ * Names that the files give to different things alike: dry chickpeas and the spread are both "חומוס 500 גרם", and beans
+ * and peas come dry, frozen and in tins. "Any brand" would mix their prices, so they are offered only one by one.
+ */
+const UNCLEAR = ['חומוס', 'שעועית לבנה', 'שעועית ירוקה', 'אפונה'].map((name) => usualWords(name));
 
 type Judged = { found: Found; words: string[]; size: Size | null; score: number; exact: boolean };
 
@@ -36,7 +41,9 @@ function judge(found: Found, wanted: string[], size: Size | null, loose: boolean
   if (!starts) score += 4;
   if (!has.every(Boolean)) score += 3;
   if (size && !comparable(size, own)) score += 5;
-  if (loose && found.barcode) score += 2.5;
+  if (loose && found.barcode) score += found.chains >= 3 ? 1.5 : 2.5;
+  // Juice, or dish soap that smells of lemon.
+  if (loose && own?.of === 'ml') score += 5;
   return { found, words, size: own, score: score - 0.35 * spread(found), exact: has.every(Boolean) && starts };
 }
 
@@ -66,7 +73,7 @@ function single({ found, size }: Judged): Option {
   const name = cleanName(found.name);
   const choice: Choice = { label: name.slice(0, 200), anyBrand: false, byWeight: found.weighted, barcodes: [found.barcode!], chainCodes: {} };
   return {
-    choice, name, maker: found.manufacturer.trim(), size: found.weighted ? '' : showSize(size),
+    choice, name, maker: makerOf(found.manufacturer), size: found.weighted ? '' : showSize(size),
     priceFrom: Number(found.price_from), priceTo: Number(found.price_to), chains: found.chains, branches: found.branches,
   };
 }
@@ -111,16 +118,18 @@ export function optionsFor(name: string, category: string, found: Found[]): Opti
   ].sort((a, b) => a.score - b.score);
 
   const best = offered[0]?.score ?? 0;
-  const seen = new Set<string>();
+  const seen = new Map<string, Set<string>>();
   const options: Option[] = [];
   const shown: Judged[] = [];
   for (const { one, score, option } of offered) {
     if (options.length === 4 || score > best + 5) break;
     const next = option();
-    // Two barcodes can look the same to a person; the one sold in more places stands for both.
-    const looks = [next.name, next.maker, next.size].join('|');
-    if (seen.has(looks)) continue;
-    seen.add(looks);
+    // Two barcodes can look the same to a person; the one sold in more places stands for both. Another maker tells them
+    // apart, but not when one of the files leaves it out.
+    const looks = `${plain(next.name)}|${next.size}`;
+    const makers = seen.get(looks);
+    if (makers && (!next.maker || makers.has('') || makers.has(next.maker))) continue;
+    seen.set(looks, (makers ?? new Set()).add(next.maker));
     options.push(next);
     if (one.found.barcode !== null && score <= best + 2) shown.push(one);
   }
@@ -138,6 +147,7 @@ const alike = (reference: Judged, all: Judged[]) => all.filter((one) =>
 /** The same kind of thing in a comparable size. Whatever is in doubt stays out: a missing price is better than a wrong one. */
 function anyBrand(reference: Judged, all: Judged[]): Option | null {
   if (!reference.exact || !reference.size || reference.found.weighted) return null;
+  if (UNCLEAR.some((words) => sameWords(words, reference.words))) return null;
   const same = alike(reference, all);
   if (same.length < 2) return null;
   const name = kindName(reference.found, reference.words);

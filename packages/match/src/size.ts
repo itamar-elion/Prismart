@@ -15,24 +15,31 @@ export const isUnit = (word: string): boolean => UNITS.some(([pattern]) => patte
 
 /** A number and the unit after it; `each` is how many such packs come together ("6*1.5 ליטר", "רביעייה 4*140 גרם"). */
 export function sizeIn(name: string): Size | null {
-  const packs = /(\d+)\s*[*x×X]\s*(?=\d)/.exec(name);
+  const packs = /(\d+)\s*[*x×X]\s*(?=(\d+(?:\.\d+)?))/.exec(name);
   const words = plain(packs ? name.replace(packs[0], ' ') : name).split(' ');
   for (let i = 1; i < words.length; i++) {
     const number = Number(words[i - 1]);
     const unit = UNITS.find(([pattern]) => pattern.test(words[i]!));
     if (!unit || !(number > 0)) continue;
-    const each = packs ? Number(packs[1]) : /שיש(יה|ית)/.test(plain(name)) ? 6 : 1;
+    // In "50 יח 37*42" the product of the two is the size of a sheet, not how many there are.
+    const each = packs && Number(packs[2]) === number ? Number(packs[1]) : /שיש(יה|ית)/.test(plain(name)) ? 6 : 1;
     return { amount: Math.round(number * unit[2] * each * 100) / 100, of: unit[1] };
   }
   return null;
 }
 
-/** The name is trusted before the file's own field, which often says "1 unit" about everything. */
+/** Some chains cut every name at 20 or 24 letters, so "30 גלילים" can end as "30 ג". */
+const isCut = (name: string) => (name.length === 20 || name.length === 24) && /\d\s*[גל]$/.test(name);
+
+/**
+ * The name is trusted before the file's own field, which often says "1 unit" about everything, or "1 gram" where it means
+ * a kilogram or nothing at all.
+ */
 export function sizeOf(product: { name: string; quantity: number | null; unit: string }): Size | null {
-  const named = sizeIn(product.name);
+  const named = isCut(product.name.trim()) ? null : sizeIn(product.name);
   if (named) return named;
   const field = product.quantity ? sizeIn(`${product.quantity} ${product.unit}`) : null;
-  return field && !(field.of === 'unit' && field.amount === 1) ? field : null;
+  return field && field.amount >= (field.of === 'unit' ? 2 : 5) ? field : null;
 }
 
 /** Close enough that their prices can be compared: 900 ml and a litre, but not a litre and a litre and a half. */
