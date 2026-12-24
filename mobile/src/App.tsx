@@ -3,7 +3,7 @@ import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
 import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useUser } from './auth/session.ts';
 import { useHome } from './home.ts';
@@ -12,6 +12,7 @@ import { useList } from './list/useList.ts';
 import { useProducts } from './match/useProducts.ts';
 import { useHistory } from './runout/useHistory.ts';
 import { useSettings } from './settings/useSettings.ts';
+import { askPrices } from './shop/useAnswer.ts';
 import { supabase } from './supabase.ts';
 import type { Supabase } from './supabase.ts';
 import { Button, Rtl, Txt } from './ui/basics.tsx';
@@ -19,6 +20,7 @@ import { HouseholdSheet, NoHousehold } from './ui/Household.tsx';
 import { ListScreen } from './ui/ListScreen.tsx';
 import { SettingsScreen } from './ui/Settings.tsx';
 import { color } from './ui/theme.ts';
+import { WhereScreen } from './ui/Where.tsx';
 import { Centered, Welcome } from './ui/Welcome.tsx';
 
 export function App() {
@@ -82,15 +84,20 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
   const history = useHistory(list, { supabase, user, home });
   const [menu, setMenu] = useState(false);
   const [open, setOpen] = useState(false);
+  const [where, setWhere] = useState(false);
+  const ask = useMemo(() => askPrices(supabase), [supabase]);
   return (
     <>
       {open && list && settings
         ? <SettingsScreen settings={settings} list={list} onClose={() => setOpen(false)} onAccount={() => setMenu(true)} />
-        : list && (
-          <ListScreen
-            list={list} products={products} history={history} onSettings={() => setOpen(true)} onMenu={() => setMenu(true)}
-          />
-        )}
+        : where && list && settings && products
+          ? <WhereScreen list={list} settings={settings} products={products} ask={ask} onClose={() => setWhere(false)} />
+          : list && (
+            <ListScreen
+              list={list} products={products} history={history} settings={settings}
+              onSettings={() => setOpen(true)} onMenu={() => setMenu(true)} onWhere={() => setWhere(true)}
+            />
+          )}
       {list && <DeniedWatch list={list} onDenied={onDenied} />}
       {menu && (
         <HouseholdSheet

@@ -40,8 +40,16 @@ Read the price and promotion files the chains must publish by law, every morning
   never more than one extra stop.
 - **Done when** the estimate for a real trip is within a few percent of the receipt.
 
-- Built in `packages/basket`, not yet connected to the app. Known gap: limits such as "up to 2 per customer" are not
-  read from the promotion files yet, so an estimate can come out too low.
+- Built in `packages/basket` and shown in the app through the button "איפה לקנות" (`mobile/src/shop`). The database
+  function `prices_for` sends the prices of the products on the list, and the phone does the calculation. Without prices
+  there is no button.
+- Branches have no coordinates, so nothing is said about distance. A household hides the chains and branches it never goes
+  to, from the answer itself.
+- An accepted split is a setting of the household (`trip`): the items of the second stop. The rules of where a category is
+  bought don't change, and the split is over when none of those items is left to buy.
+- Known gaps: limits such as "up to 2 per customer" are not read from the promotion files yet, so an estimate can come out
+  too low. A household can't name its clubs yet, so only promotions for everyone count. What a monthly cap already gave is
+  not known. Not tried on real prices or compared with a receipt yet.
 
 ## 5. Places nearby
 

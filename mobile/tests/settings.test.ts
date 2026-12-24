@@ -5,14 +5,14 @@ import { sources } from '../src/list/places.ts';
 import { openStore } from '../src/list/store.ts';
 import { benefitOf, draftOf } from '../src/settings/benefits.ts';
 import {
-  carrySettings, choose, forBasket, NOTHING_SET, putBenefit, removeBenefit, settingsModel, settingsOf,
+  carrySettings, choose, forBasket, hidePlace, isAway, NOTHING_SET, putBenefit, removeBenefit, settingsModel, settingsOf, showPlace,
 } from '../src/settings/settings.ts';
 import type { Choice, OwnBenefit, SettingsState } from '../src/settings/settings.ts';
 
-const card: OwnBenefit = { id: 'a', chain: 'shufersal', off: { percent: 7 }, cap: null, shownOn: 'card' };
+const card: OwnBenefit = { id: 'a', chain: 'shufersal', off: { percent: 7 }, cap: null, min: null, shownOn: 'card' };
 
 test('whoever never opened the settings gets the defaults', () => {
-  assert.deepEqual(settingsOf(NOTHING_SET), { kosher: 'any', secondStop: true, leastSaving: 20, area: '', benefits: [] });
+  assert.deepEqual(settingsOf(NOTHING_SET), { kosher: 'any', secondStop: true, leastSaving: 20, area: '', benefits: [], away: [], trip: null });
   assert.deepEqual(forBasket(settingsOf(NOTHING_SET)), { household: { clubs: [], benefits: [] }, threshold: 20 });
 });
 
@@ -43,14 +43,14 @@ test('a value this version cannot read counts as not chosen', () => {
 
 test('the settings become what packages/basket needs', () => {
   let state = putBenefit(NOTHING_SET, card, 1);
-  state = putBenefit(state, { id: 'b', chain: 'tivtaam', off: { amount: 15 }, cap: 60, shownOn: 'receipt' }, 1);
+  state = putBenefit(state, { id: 'b', chain: 'tivtaam', off: { amount: 15 }, cap: 60, min: 200, shownOn: 'receipt' }, 1);
   state = choose(state, 'leastSaving', 35, 1);
   assert.deepEqual(forBasket(settingsOf(state)), {
     household: {
       clubs: [],
       benefits: [
         { id: 'a', chain: 'shufersal', off: { percent: 7 }, shownOn: 'card' },
-        { id: 'b', chain: 'tivtaam', off: { amount: 15 }, shownOn: 'receipt', monthlyCap: { amount: 60, used: 0 } },
+        { id: 'b', chain: 'tivtaam', off: { amount: 15 }, shownOn: 'receipt', monthlyCap: { amount: 60, used: 0 }, minPurchase: 200 },
       ],
     },
     threshold: 35,
@@ -73,9 +73,23 @@ test('a benefit is complete only with a chain and a number that makes sense', ()
   for (const off of ['', '0', '.', '101', 'x', '-3', '1.2.3']) assert.equal(benefitOf({ ...draft, off }, 'a'), null, off);
   assert.equal(benefitOf({ ...draft, chain: null, off: '7' }, 'a'), null);
   assert.equal(benefitOf({ ...draft, off: '7', cap: '0' }, 'a'), null);
-  const made = benefitOf({ ...draft, off: '7,5', cap: ' 100 ' }, 'a')!;
-  assert.deepEqual(made, { id: 'a', chain: 'keshet', off: { percent: 7.5 }, cap: 100, shownOn: 'receipt' });
+  assert.equal(benefitOf({ ...draft, off: '7', min: 'x' }, 'a'), null);
+  const made = benefitOf({ ...draft, off: '7,5', cap: ' 100 ', min: '250' }, 'a')!;
+  assert.deepEqual(made, { id: 'a', chain: 'keshet', off: { percent: 7.5 }, cap: 100, min: 250, shownOn: 'receipt' });
   assert.deepEqual(benefitOf(draftOf(made), 'a'), made);
+});
+
+test('a hidden chain hides all its branches, a hidden branch only itself, and each can come back', () => {
+  const [one, two] = [{ id: 'keshet:1', chain: 'keshet' }, { id: 'keshet:12', chain: 'keshet' }];
+  let state = hidePlace(NOTHING_SET, { id: 'keshet:1', name: ' קשת טעמים, הסניף הרחוק ' }, 1);
+  const hidden = () => [one, two].map((shop) => isAway(settingsOf(state).away, shop));
+  assert.deepEqual(settingsOf(state).away, [{ id: 'keshet:1', name: 'קשת טעמים, הסניף הרחוק' }]);
+  assert.deepEqual(hidden(), [true, false]);
+  state = hidePlace(state, { id: 'keshet', name: 'קשת טעמים' }, 2);
+  assert.deepEqual(hidden(), [true, true]);
+  state = showPlace(state, 'keshet', 3);
+  assert.deepEqual(hidden(), [true, false]);
+  assert.deepEqual(settingsOf(showPlace(state, 'keshet:1', 3)).away, []);
 });
 
 test('settings kept on one phone move into a household with their times', () => {
