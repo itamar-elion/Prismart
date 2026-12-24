@@ -1,0 +1,12 @@
+{
+  "cli": { "version": ">=16.0.0", "appVersionSource": "local" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "preview",
+      "android": { "buildType": "apk", "image": "ubuntu-26.04-jdk-17-ndk-r27b-sdk-58" },
+      "ios": { "image": "macos-tahoe-26.6-xcode-27.1" }
+    }
+  }
+}
