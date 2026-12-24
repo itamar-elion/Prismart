@@ -1,10 +1,11 @@
 // A made-up household of two, over a year, to see how good the suggestions are: `npm run simulate -w mobile`.
 //
-// The household here writes its own list and never sees the suggestions, except to say "still have some" to a few wrong
-// ones. So a suggestion is only right if they went and bought the product anyway. What they do comes from what is left
-// in the cupboard, day by day, and knows nothing of how suggest.ts works.
+// They answer most suggestions: "add" when the product is nearly gone, "still have some" when it is not. The answer only
+// takes the line off the screen. What they buy comes from what is left in the cupboard, day by day, and never from the
+// suggestions, so a suggestion is right only if they went and bought the product anyway.
 import { pathToFileURL } from 'node:url';
-import { DAY, MIN_PURCHASES, sameName, suggest } from '../src/runout/suggest.ts';
+import { nameKey } from '../src/list/categories.ts';
+import { DAY, MIN_PURCHASES, suggest } from '../src/runout/suggest.ts';
 import type { Dismissal, Purchase } from '../src/runout/suggest.ts';
 
 type Product = {
@@ -80,6 +81,7 @@ export function simulate(seed: number, options: { shownOnly?: number } = {}): Sc
   const purchases: Purchase[] = [];
   const real: { name: string; day: number; counted: boolean }[] = []; // counted: it had history enough to be guessed
   const dismissals: Dismissal[] = [];
+  const open = new Map<string, number>(); // what they added, and when
   const shown = new Map<string, { name: string; day: number; full: boolean }>();
   const asked: { name: string; day: number; full: boolean }[] = [];
   let daysWithLine = 0;
@@ -88,24 +90,29 @@ export function simulate(seed: number, options: { shownOnly?: number } = {}): Sc
   for (let day = 0; day < DAYS; day++) {
     // Morning: what is shown, before anything is bought today.
     const now = START + day * DAY + 8 * 3_600_000;
-    const all = suggest({ purchases, dismissals, now });
+    const all = suggest({ purchases, dismissals, open: [...open.keys()], now });
     const lines = all.slice(0, shownOnly);
     if (!away(day)) {
       if (lines.length) daysWithLine++;
       most = Math.max(most, all.length);
-      for (const name of shown.keys()) if (!all.some((line) => sameName(line.name) === name)) shown.delete(name);
+      for (const name of shown.keys()) if (!all.some((line) => nameKey(line.name) === name)) shown.delete(name);
       for (const line of lines) {
-        const key = sameName(line.name);
-        const home = homes.find((one) => sameName(one.name) === key);
-        const full = !!home && home.left > 0.35 * (home.buys ?? 1);
+        const key = nameKey(line.name);
+        const home = homes.find((one) => nameKey(one.name) === key);
+        const wanted = !!home && day >= (home.from ?? 0) && day <= (home.until ?? DAYS);
+        const full = !wanted || home.left > 0.35 * (home.buys ?? 1);
         if (!shown.has(key)) {
           const first = { name: key, day, full };
           shown.set(key, first);
           asked.push(first);
         }
-        if (full && chance() < 0.5) dismissals.push({ id: `${dismissals.length}`, name: line.name, at: now });
+        if (chance() > 0.6) continue; // not today
+        if (full) dismissals.push({ id: `${dismissals.length}`, name: line.name, at: now });
+        else open.set(key, day);
       }
     }
+
+    for (const [key, since] of open) if (day - since > 14) open.delete(key);
 
     // The day: they eat, unless they are away, and more when there are guests.
     const guests = chance() < 0.07 ? 2 : 1;
@@ -138,9 +145,10 @@ export function simulate(seed: number, options: { shownOnly?: number } = {}): Sc
       const quantity = Math.max(1, Math.round(buys * (chance() < 0.15 ? between(0.5, 1.6) : 1) * (holiday(day) && chance() < 0.3 ? 2 : 1))) * sale;
       home.left += quantity;
       home.age = 0;
-      const key = sameName(home.name);
+      const key = nameKey(home.name);
       // Some purchases are never ticked in the app.
-      const before = purchases.filter((purchase) => sameName(purchase.name) === key).length;
+      const before = purchases.filter((purchase) => nameKey(purchase.name) === key).length;
+      open.delete(key);
       real.push({ name: key, day, counted: before >= MIN_PURCHASES });
       if (chance() < 0.05) continue;
       const name = chance() < 0.1 ? `${home.name.replace('׳', "'")} ` : home.name;

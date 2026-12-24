@@ -93,9 +93,14 @@ for (const [key, words] of Object.entries(WORDS) as [CategoryKey, string][]) {
   }
 }
 
+/** What two spellings of the same words have in common. */
+export function nameKey(name: string): string {
+  return normalize(name).join(' ');
+}
+
 /** The same words, whatever the spelling marks. */
 export function sameName(a: string, b: string): boolean {
-  return normalize(a).join(' ') === normalize(b).join(' ');
+  return nameKey(a) === nameKey(b);
 }
 
 /** Guesses the category from the name. `known` are items already on the list: a choice made there is repeated. */

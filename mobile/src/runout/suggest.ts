@@ -3,6 +3,8 @@
 // For each product: the days between purchases, for the amount bought, give a usual gap and how much it varies. A
 // product is worth asking about when its usual gap has about passed and it would normally be bought in the next days.
 
+import { nameKey } from '../list/categories.ts';
+
 export type Purchase = { id: string; name: string; quantity: number; category: string; at: number };
 export type Dismissal = { id: string; name: string; at: number };
 
@@ -29,7 +31,7 @@ export const DAY = 86_400_000;
 export const MIN_PURCHASES = 3;
 
 /** Below this a suggestion is wrong too often to be worth a line on the screen. Chosen with tests/simulate.ts. */
-const MIN_SURE = 0.6;
+const MIN_SURE = 0.75;
 /** The share of the usual gap that must pass before saying that something is probably out. */
 const DUE = 0.85;
 /** After this many usual gaps the product is no longer bought, or is bought elsewhere. */
@@ -39,15 +41,8 @@ const GAPS = 8;
 /** Purchases closer than this are one: two people, or two shops on one round. */
 const SAME_TRIP = DAY;
 /** How far ahead "the next days" goes: until the next shopping, and further for what lasts long. */
-const ahead = (gap: number) => Math.max(4 * DAY, 0.15 * gap);
-
-/** The same name in spite of spaces, vowel points, the kind of geresh, and punctuation at its ends. */
-export function sameName(name: string): string {
-  return name.normalize('NFC').toLowerCase()
-    .replace(/[\u0591-\u05bd\u05bf-\u05c7\u200e\u200f'"`´׳״’‘”“]/g, '')
-    .replace(/[\s\u05be-]+/g, ' ')
-    .replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
-}
+const AHEAD_DAYS = 4;
+const ahead = (gap: number) => Math.max(AHEAD_DAYS * DAY, 0.2 * gap);
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -67,6 +62,17 @@ function kitchenClock(purchases: Purchase[], now: number): (at: number) => numbe
   return (at) => at - away.reduce((sum, { from, end }) => sum + Math.max(0, Math.min(at, end) - from), 0);
 }
 
+/**
+ * How much of the week's shopping falls in the next days, against an even week: 1.5 before the big weekly shopping, less
+ * than 1 right after it. Asking then is early for whoever shops once a week, however empty the shelf.
+ */
+function shoppingAhead(purchases: Purchase[], now: number): number {
+  const days = Array.from({ length: 7 }, () => 2); // even, until enough was bought to say otherwise
+  for (const { at } of purchases) if (at > now - 56 * DAY) days[((Math.floor((at - now) / DAY) % 7) + 7) % 7]!++;
+  const sum = (some: number[]) => some.reduce((total, count) => total + count, 0);
+  return sum(days.slice(0, AHEAD_DAYS)) / sum(days) / (AHEAD_DAYS / 7);
+}
+
 type Habit = { gap: number; spread: number };
 
 /** The usual gap after buying `quantity`, and how much it varies: 0.2 is about a fifth either way. */
@@ -80,7 +86,7 @@ function habit(trips: { at: number; quantity: number }[], quantity: number): Hab
     // One missed or forgotten purchase must not make a regular product look irregular.
     const errors = logs.map((log) => Math.min(Math.abs(log - middle), 0.7) ** 2);
     // A few gaps that happen to agree prove little, so the spread starts from that of an ordinary product.
-    const spread = Math.sqrt((2 * 0.3 ** 2 + errors.reduce((sum, error) => sum + error, 0)) / (2 + gaps.length - 1));
+    const spread = Math.sqrt((2 * 0.4 ** 2 + errors.reduce((sum, error) => sum + error, 0)) / (2 + gaps.length - 1));
     return { gap: Math.exp(middle) * quantity ** power, spread };
   });
   return fits.reduce((best, fit) => (fit.spread < best.spread * 0.95 ? fit : best));
@@ -92,8 +98,8 @@ function over({ gap, spread }: Habit, passed: number): number {
 }
 
 /**
- * "Still have some" is respected for a third of the usual gap, and twice as long each time it is said again. Being right
- * after all, when the product is bought soon after, takes nothing off the next time.
+ * "Still have some" is respected for a third of the usual gap, and twice as long each time it is said again. It is
+ * forgotten when the product is bought right after, or twice without anybody saying it again.
  */
 function quietUntil(dismissed: number[], bought: number[], gap: number): number {
   let until = 0;
@@ -102,6 +108,8 @@ function quietUntil(dismissed: number[], bought: number[], gap: number): number 
   for (const at of [...dismissed].sort((a, b) => a - b)) {
     if (at - last < DAY) continue; // both of them said so
     last = at;
+    const before = until;
+    if (bought.filter((time) => time > before && time < at).length >= 2) streak = 0;
     if (bought.some((time) => time > at && time <= at + 3 * DAY)) {
       streak = 0;
       continue;
@@ -113,11 +121,12 @@ function quietUntil(dismissed: number[], bought: number[], gap: number): number 
 }
 
 /** What to ask about now, the most certain first. */
-export function suggest({ purchases, dismissals = [], open = [], now, group = sameName }: Input): Suggestion[] {
+export function suggest({ purchases, dismissals = [], open = [], now, group = nameKey }: Input): Suggestion[] {
   const past = purchases.filter(({ at }) => at <= now).sort((a, b) => a.at - b.at);
   const clock = kitchenClock(past, now);
   const onList = new Set(open.map(group));
 
+  const pace = shoppingAhead(past, now);
   const products = new Map<string, Purchase[]>();
   for (const purchase of past) {
     const key = group(purchase.name);
@@ -150,7 +159,8 @@ export function suggest({ purchases, dismissals = [], open = [], now, group = sa
     if (now < quietUntil(dismissed.get(key) ?? [], bought.map(({ at }) => at), usual.gap)) continue;
 
     const already = over(usual, passed);
-    const sure = (over(usual, passed + ahead(usual.gap)) - already) / (1 - already);
+    const still = (1 - over(usual, passed + ahead(usual.gap))) / (1 - already);
+    const sure = 1 - still ** pace;
     if (sure < MIN_SURE) continue;
     const latest = bought.at(-1)!;
     found.push({
