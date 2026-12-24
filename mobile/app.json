@@ -11,11 +11,11 @@
     "backgroundColor": "#FFF8EA",
     "runtimeVersion": { "policy": "sdkVersion" },
     "ios": {
-      "bundleIdentifier": "com.prismart.app",
+      "bundleIdentifier": "com.itamareilon.prismart",
       "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
     },
     "android": {
-      "package": "com.prismart.app",
+      "package": "com.itamareilon.prismart",
       "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#FEF9E8" }
     },
     "updates": { "url": "https://u.expo.dev/c6eb9f13-78cf-4219-a6d0-19a322bc766e" },
