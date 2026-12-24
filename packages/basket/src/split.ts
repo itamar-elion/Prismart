@@ -55,6 +55,7 @@ function searchPair(main: Branch, other: Branch): Search | null {
   let best: Found = { moved: [], total: unsplit };
 
   const move = (line: number) => { here.toggle(line); there.toggle(line); };
+  const moveAll = (lines: number[]) => { here.toggleAll(lines); there.toggleAll(lines); };
   const value = (): Agorot => {
     // A monthly cap is one for the whole chain, so the second purchase gets what the first one left.
     const total = here.final() + there.final(sameChain ? here.benefits() : undefined);
@@ -80,10 +81,10 @@ function searchPair(main: Branch, other: Branch): Search | null {
     let total = start;
     const attempt = (lines: number[]): boolean => {
       if (!lines.length) return false;
-      lines.forEach(move);
+      moveAll(lines);
       const next = value();
       if (next < total) { total = next; return true; }
-      lines.forEach(move);
+      moveAll(lines);
       return false;
     };
     for (let better = true; better;) {
@@ -98,7 +99,7 @@ function searchPair(main: Branch, other: Branch): Search | null {
 
   const show = (lines: number[]) => {
     const wanted = new Set(lines);
-    for (const line of movable) if (there.has[line] !== wanted.has(line)) move(line);
+    moveAll(movable.filter((line) => there.has[line] !== wanted.has(line)));
   };
 
   let starts: { lines: number[]; total: Agorot }[] | null = null;
@@ -112,7 +113,7 @@ function searchPair(main: Branch, other: Branch): Search | null {
       targetsHere.forEach((targetHere, t) => {
         const costHere = costsHere[t]!;
         const gain = (line: number) => costHere[line]! - costThere[line]!;
-        for (const line of movable) if (there.has[line] !== gain(line) > 0) move(line);
+        moveAll(movable.filter((line) => there.has[line] !== gain(line) > 0));
         let total = value();
         if (targetThere > 0 && !reached(there, targetThere)) {
           const cheapest = movable.filter((l) => !there.has[l]).sort((a, b) => gain(b) / costThere[b]! - gain(a) / costThere[a]! || a - b);
@@ -156,12 +157,27 @@ function searchPair(main: Branch, other: Branch): Search | null {
   };
 }
 
-/** `exact`: up to this many lines, try every subset. `full`, `pairs`: how many of the best branches get the slower steps. */
-export const EFFORT = { exact: 10, full: 6, pairs: 3 };
+/**
+ * `exact`: up to this many lines, try every subset. `quick`: how many lines times branches are searched at all, the most
+ * promising branches first: all of them for 35 lines at 85 branches, and 30 branches for 100 lines. `full`, `pairs`: how
+ * many of the best branches get the slower steps.
+ */
+export const EFFORT = { exact: 10, quick: 3000, full: 6, pairs: 3 };
+
+/** What moving every line that is cheaper there would save, before anything that depends on the rest of the basket. */
+function promise(main: Branch, other: Branch): Agorot {
+  const [here, there] = [guess(main, Infinity), guess(other, Infinity)];
+  const gift = Math.max(0, ...other.shelf.benefits.map((benefit) => benefit.amount));
+  return here.reduce((sum, cost, line) => sum + (Number.isFinite(cost) ? Math.max(0, cost - there[line]!) : 0), gift);
+}
 
 /** The best second branch and what to move there; `others` in order of preference on a tie. Null when nothing saves. */
 export function bestSplit(main: Branch, others: Branch[], effort = EFFORT): (Found & { branch: Branch }) | null {
-  let searches = others.flatMap((branch) => {
+  // Searching a long list at every one of dozens of branches takes a phone too long.
+  const most = Math.ceil(effort.quick / main.amounts.length);
+  const worth = others.length <= most ? others : others.map((branch) => ({ branch, saves: promise(main, branch) }))
+    .sort((a, b) => b.saves - a.saves).slice(0, most).map(({ branch }) => branch);
+  let searches = worth.flatMap((branch) => {
     const search = searchPair(main, branch);
     return search ? [{ branch, search }] : [];
   });

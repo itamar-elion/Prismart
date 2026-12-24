@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { priceBasket, whereToShop, type Benefit, type BranchOffer, type Line, type Request } from '../src/index.ts';
-import { EFFORT } from '../src/split.ts';
+import { amountOf, buildBranch, Picked, readShelves } from '../src/branch.ts';
+import { bestSplit, EFFORT } from '../src/split.ts';
 import { largeRequest } from './bench.ts';
 import { branch, bruteForce, item, line, NOBODY, NOW, promo, randomShopping } from './helpers.ts';
 
@@ -146,4 +147,33 @@ test('100 lines at 60 branches', () => {
   const { split } = whereToShop(request);
   assert.ok(split!.saving > 0);
   assert.ok(performance.now() - start < 5000); // far above the real time, for a busy machine; `npm run bench` measures it
+});
+
+test('changing many lines at once gives what changing them one by one gives', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { lines, branches, household } = randomShopping(seed);
+    for (const shelf of readShelves(branches, lines, household, NOW)) {
+      const built = buildBranch(shelf, lines.map(amountOf));
+      const sold = shelf.options.flatMap((options, i) => (options.length ? [i] : []));
+      const [one, many] = [new Picked(built), new Picked(built, sold)];
+      for (const i of sold) one.toggle(i);
+      const state = ({ has, count, totals, eligible }: Picked) => ({ has, count, totals, eligible });
+      assert.deepEqual(state(many), state(one), `seed ${seed}`);
+      const some = sold.filter((i) => i % 2);
+      for (const i of some) one.toggle(i);
+      many.toggleAll(some);
+      assert.deepEqual(state(many), state(one), `seed ${seed}`);
+    }
+  }
+});
+
+test('with too many branches to search, the promising ones are searched, a fixed discount included', () => {
+  const many = [line('x', 1, [1]), line('y', 1, [2])];
+  const plain = Array.from({ length: 8 }, (_, n) => branch(`p${n}`, [item(1, 60), item(2, 45 - n / 10)]));
+  const branches = [branch('main', [item(1, 50), item(2, 45)]), ...plain, branch('gift', [item(1, 60), item(2, 45)])];
+  const household = { clubs: [], benefits: [{ id: 'g', chain: 'gift', off: { amount: 20 }, shownOn: 'receipt' as const }] };
+  const [main, ...others] = readShelves(branches, many, household, NOW).map((shelf) => buildBranch(shelf, many.map(amountOf)));
+  const found = bestSplit(main!, others, { ...EFFORT, quick: 4 }); // two branches for two lines
+  assert.equal(found!.branch.shelf.id, 'gift');
+  assert.equal(found!.total, 50_00 + 25_00);
 });

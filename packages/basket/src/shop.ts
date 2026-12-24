@@ -109,7 +109,9 @@ export function whereToShop({ lines, fixedLines = [], branches, household, thres
   if (!main) return advice;
 
   // Only lines the main shop sells are moved, so the saving compares the same shopping both ways.
-  const best = bestSplit(main.branch, ranked.filter((r) => r !== main).map((r) => r.branch));
+  // Nothing saves more than the whole basket costs, so a threshold above that means "never" and there is nothing to search.
+  const best = main.row.finalTotal < toAgorot(threshold) ? null
+    : bestSplit(main.branch, ranked.filter((r) => r !== main).map((r) => r.branch));
   if (best && main.row.finalTotal - best.total >= toAgorot(threshold)) advice.split = toSplit(main.branch, best, lines, main.row.finalTotal);
   return advice;
 }
