@@ -1,0 +1,13 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const PREFIX = 'prismart:';
+
+export const storage = {
+  get: (key: string) => AsyncStorage.getItem(PREFIX + key),
+  set: (key: string, value: string) => AsyncStorage.setItem(PREFIX + key, value),
+  remove: (key: string) => AsyncStorage.removeItem(PREFIX + key),
+};
+
+/** The list kept on this phone while there is no server to share it through. */
+export const LOCAL_LIST = 'list:local';
+export const listKey = (user: string, home: string) => `list:${user}:${home}`;

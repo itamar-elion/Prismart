@@ -25,8 +25,8 @@ web-build/
 expo-env.d.ts
 .metro-health-check*
 # Generated native projects (anchored so other ios/android folders are kept)
-/app/ios/
-/app/android/
+/mobile/ios/
+/mobile/android/
 
 # Cloudflare Workers
 .wrangler/

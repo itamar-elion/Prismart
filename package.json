@@ -4,12 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "mobile"
   ],
   "scripts": {
     "check": "npm run typecheck && npm test",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "node --test \"packages/*/tests/*.test.ts\"",
+    "test": "node --test \"packages/*/tests/*.test.ts\" \"mobile/tests/*.test.ts\"",
     "prices": "node packages/prices/src/cli.ts"
   },
   "engines": {

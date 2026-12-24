@@ -1,0 +1,91 @@
+import { Assistant_600SemiBold } from '@expo-google-fonts/assistant/600SemiBold';
+import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
+import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
+import { useFonts } from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useUser } from './auth/session.ts';
+import { useHome } from './home.ts';
+import type { ListStore } from './list/store.ts';
+import { useList } from './list/useList.ts';
+import { supabase } from './supabase.ts';
+import type { Supabase } from './supabase.ts';
+import { Button, Rtl, Txt } from './ui/basics.tsx';
+import { HouseholdSheet, NoHousehold } from './ui/Household.tsx';
+import { ListScreen } from './ui/ListScreen.tsx';
+import { color } from './ui/theme.ts';
+import { Centered, Welcome } from './ui/Welcome.tsx';
+
+export function App() {
+  const [loaded, error] = useFonts({ Assistant_600SemiBold, Fredoka_500Medium, Fredoka_600SemiBold });
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <Rtl style={{ flex: 1, backgroundColor: color.cream }}>
+        {(loaded || error) && (supabase ? <Account supabase={supabase} /> : <PhoneOnly />)}
+      </Rtl>
+    </SafeAreaProvider>
+  );
+}
+
+function PhoneOnly() {
+  const list = useList(null);
+  return list && <ListScreen list={list} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />;
+}
+
+function Account({ supabase }: { supabase: Supabase }) {
+  const user = useUser(supabase);
+  if (user === undefined) return <Centered />;
+  if (user === null) return <Welcome supabase={supabase} />;
+  return <Home key={user} supabase={supabase} user={user} />;
+}
+
+function Home({ supabase, user }: { supabase: Supabase; user: string }) {
+  const { home, failed, refresh, choose } = useHome(supabase, user);
+  // What was not sent yet stays on the phone, and goes out when the same person signs in again.
+  const signOut = () => void supabase.auth.signOut({ scope: 'local' });
+
+  if (home === undefined) {
+    return (
+      <Centered>
+        {failed && (
+          <>
+            <Txt>אין חיבור כרגע, ואי אפשר לפתוח את הרשימה בפעם הראשונה בלעדיו.</Txt>
+            <Button label="לנסות שוב" onPress={refresh} />
+          </>
+        )}
+      </Centered>
+    );
+  }
+  if (home === null) return <NoHousehold supabase={supabase} user={user} onOpen={choose} onSignOut={signOut} />;
+  return <SharedList key={home} supabase={supabase} user={user} home={home} onOpen={choose} onDenied={refresh} onSignOut={signOut} />;
+}
+
+type SharedProps = {
+  supabase: Supabase; user: string; home: string;
+  onOpen: (home: string) => void; onDenied: () => void; onSignOut: () => void;
+};
+
+function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: SharedProps) {
+  const list = useList({ supabase, user, home });
+  const [menu, setMenu] = useState(false);
+  return (
+    <>
+      {list && <ListScreen list={list} onMenu={() => setMenu(true)} />}
+      {list && <DeniedWatch list={list} onDenied={onDenied} />}
+      {menu && (
+        <HouseholdSheet
+          supabase={supabase} home={home} onOpen={onOpen} onClose={() => setMenu(false)} onSignOut={onSignOut}
+        />
+      )}
+    </>
+  );
+}
+
+/** Someone taken out of the household is shown what they still belong to. */
+function DeniedWatch({ list, onDenied }: { list: ListStore; onDenied: () => void }) {
+  const { status } = useSyncExternalStore(list.subscribe, list.get, list.get);
+  useEffect(() => { if (status === 'denied') onDenied(); }, [status, onDenied]);
+  return null;
+}

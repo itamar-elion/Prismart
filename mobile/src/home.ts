@@ -1,0 +1,65 @@
+import { useCallback, useEffect, useState } from 'react';
+import { carryOver, restore, view } from './list/list.ts';
+import { listKey, LOCAL_LIST, storage } from './storage.ts';
+import type { Supabase } from './supabase.ts';
+
+/** The household to show: undefined while finding out, null when the person has none yet. */
+export function useHome(supabase: Supabase, user: string) {
+  const [home, setHome] = useState<string | null>();
+  const [failed, setFailed] = useState(false);
+  const key = `home:${user}`;
+
+  const choose = useCallback(async (id: string | null) => {
+    setHome(id);
+    await (id ? storage.set(key, id) : storage.remove(key));
+  }, [key]);
+
+  const refresh = useCallback(async () => {
+    setFailed(false);
+    // Whoever joined a second household wants to see that one.
+    const { data, error } = await supabase.from('household_members').select('household_id')
+      .eq('user_id', user).order('joined_at', { ascending: false }).limit(1);
+    if (error) setFailed(true);
+    else await choose(data[0]?.household_id ?? null);
+  }, [supabase, user, choose]);
+
+  useEffect(() => {
+    void storage.get(key).then((id) => {
+      if (id) setHome((current) => (current === undefined ? id : current));
+      return refresh();
+    });
+  }, [key, refresh]);
+
+  return { home, failed, refresh, choose };
+}
+
+/** Opens a household, and brings along the list that was kept on this phone until now. */
+export async function createHome(supabase: Supabase, user: string, id: string): Promise<string> {
+  const { error } = await supabase.rpc('create_household', { p_id: id });
+  if (error) throw error;
+  const local = restore(await storage.get(LOCAL_LIST));
+  if (view(local).items.length) {
+    await storage.set(listKey(user, id), JSON.stringify(carryOver(local)));
+    await storage.remove(LOCAL_LIST);
+  }
+  return id;
+}
+
+const INVITE_PROBLEMS: Record<string, string> = {
+  invite_not_found: 'הקוד לא נמצא. כדאי לבדוק שהוא הועתק במלואו.',
+  invite_used: 'כבר השתמשו בקוד הזה. צריך לבקש קוד חדש.',
+  invite_expired: 'תוקף הקוד פג. צריך לבקש קוד חדש.',
+};
+
+export async function joinHome(supabase: Supabase, code: string): Promise<{ home: string } | { problem: string }> {
+  const { data, error } = await supabase.rpc('join_household', { p_code: code });
+  if (!error) return { home: data as string };
+  return { problem: INVITE_PROBLEMS[error.message] ?? 'אין חיבור כרגע. כדאי לנסות שוב.' };
+}
+
+export async function createInvite(supabase: Supabase, home: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('create_invite', { p_household: home });
+  if (error) return null;
+  const { code } = data as { code: string };
+  return `${code.slice(0, 5)}-${code.slice(5)}`;
+}

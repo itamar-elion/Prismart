@@ -1,0 +1,112 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { PressableProps, StyleProp, TextInputProps, TextProps, TextStyle, ViewStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { color, font } from './theme.ts';
+
+/**
+ * Everything inside runs right to left. Expo Go ignores the app's own direction setting, so the direction is set here;
+ * each modal is a tree of its own and needs it again. The web takes it from `dir`.
+ */
+export function Rtl({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View {...{ dir: 'rtl' }} style={[{ direction: 'rtl' }, style]}>{children}</View>;
+}
+
+export function Txt({ style, ...props }: TextProps) {
+  return <Text {...props} style={[styles.text, style]} />;
+}
+
+export function Field({ style, ...props }: TextInputProps) {
+  return (
+    <TextInput
+      placeholderTextColor={color.muted} cursorColor={color.violet} selectionColor={color.violet}
+      {...props} style={[styles.field, style]}
+    />
+  );
+}
+
+type ButtonProps = PressableProps & { label: string; tone?: 'full' | 'pale' | 'plain'; textStyle?: TextStyle };
+
+export function Button({ label, tone = 'full', textStyle, style, disabled, ...props }: ButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button" disabled={disabled} {...props}
+      style={({ pressed }) => [
+        styles.button, tone === 'full' && styles.full, tone === 'pale' && styles.pale,
+        (pressed || disabled) && styles.dim, style as ViewStyle,
+      ]}
+    >
+      <Text style={[styles.buttonText, tone === 'full' && { color: color.card }, textStyle]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button" aria-selected={!!selected} onPress={onPress} hitSlop={4}
+      style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.dim]}
+    >
+      <Text style={[styles.chipText, selected && { color: color.card }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Stepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <View style={styles.stepper}>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel="פחות" disabled={value <= 1} hitSlop={4}
+        onPress={() => onChange(Math.max(1, value - 1))} style={[styles.step, value <= 1 && styles.dim]}
+      >
+        <Icon name="minus" />
+      </Pressable>
+      <Text style={styles.count} accessibilityLabel={`כמות ${value}`}>{value}</Text>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel="עוד" disabled={value >= 999} hitSlop={4}
+        onPress={() => onChange(value + 1)} style={styles.step}
+      >
+        <Icon name="plus" />
+      </Pressable>
+    </View>
+  );
+}
+
+const ICONS = {
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  down: 'M6 9l6 6 6-6',
+  up: 'M6 15l6-6 6 6',
+  people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.4a3.5 3.5 0 0 1 0 6.2M18 14.6c2.1.9 3.5 2.8 3.5 5.4',
+};
+
+export function Icon({ name, tint = color.violet, size = 22 }: { name: keyof typeof ICONS; tint?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={ICONS[name]} stroke={tint} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  text: { fontFamily: font.text, fontSize: 17, lineHeight: 24, color: color.ink, textAlign: 'start', writingDirection: 'rtl' },
+  field: {
+    minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card,
+    paddingHorizontal: 14, fontFamily: font.text, fontSize: 17, color: color.ink, textAlign: 'start', writingDirection: 'rtl',
+  },
+  button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+  full: { backgroundColor: color.violet },
+  pale: { backgroundColor: color.violetPale },
+  dim: { opacity: 0.45 },
+  buttonText: { fontFamily: font.label, fontSize: 17, color: color.violet },
+  chip: {
+    minHeight: 36, borderRadius: 18, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card,
+    paddingHorizontal: 13, justifyContent: 'center',
+  },
+  chipOn: { backgroundColor: color.violet, borderColor: color.violet },
+  chipText: { fontFamily: font.text, fontSize: 15, color: color.ink },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.violetPale, borderRadius: 20 },
+  step: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 26, textAlign: 'center', fontFamily: font.label, fontSize: 17, color: color.ink },
+});
