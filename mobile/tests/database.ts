@@ -1,4 +1,4 @@
-// The real migration on a real Postgres, prepared the way Supabase prepares it.
+// The real migrations on a real Postgres, prepared the way Supabase prepares it.
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
@@ -20,8 +20,9 @@ export async function openDatabase() {
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     create publication supabase_realtime;
   `);
-  const file = (await readdir(MIGRATIONS)).find((name) => name.endsWith('_list.sql'))!;
-  await db.exec(await readFile(new URL(file, MIGRATIONS), 'utf8'));
+  for (const file of (await readdir(MIGRATIONS)).sort()) {
+    if (/_(list|dismissals)\.sql$/.test(file)) await db.exec(await readFile(new URL(file, MIGRATIONS), 'utf8'));
+  }
 
   /** Runs one query the way the API runs it for this person; null is someone who has not signed in. */
   async function as<T = Record<string, unknown>>(user: string | null, sql: string, params: unknown[] = []) {
