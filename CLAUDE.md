@@ -12,3 +12,4 @@
 - Read the exact versioned docs of the Expo SDK in use before writing app code.
 - Everything on screen is Hebrew, right to left: styles use start/end, never left/right.
 - The plan and what "done" means for each step: `docs/TASKS.md`.
+- Don't start a preview or a build unless the user asks for one: be sparing with them.

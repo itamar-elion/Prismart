@@ -43,6 +43,12 @@ Read the price and promotion files the chains must publish by law, every morning
 - Built in `packages/basket`, not yet connected to the app. Known gap: limits such as "up to 2 per customer" are not
   read from the promotion files yet, so an estimate can come out too low.
 
+## 5. Places nearby
+
+When a category is bought at a regular shop and the household has none yet, suggest a few, such as a butcher near home or
+near the supermarket of the coming trip. Being defined with the owner: which kinds of shops, near what, and what makes
+one worth suggesting.
+
 ## Later
 
 Guessing what ran out, reading receipts and learning from the gaps, prices from small shops, banners.

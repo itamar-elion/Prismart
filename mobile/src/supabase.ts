@@ -17,10 +17,12 @@ if (Platform.OS !== 'web' && !globalThis.crypto?.subtle) {
 }
 
 // Expo replaces these when it bundles, so they must be written out in full.
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// Without them the app uses the live project. Both values are public: they are inside every copy of the app, and what they
+// open is decided by row level security. An empty value turns the server off.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://vthiudykafqempxvtxyl.supabase.co';
+const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_thP8Ervp8Q8D8r3seyN4hQ_gv42RI7I';
 
-/** null until the project is configured: the list is then kept on this phone only. */
+/** null when the server is turned off: the list is then kept on this phone only. */
 export const supabase = url && key
   ? createClient(url, key, {
       auth: { storage: AsyncStorage, flowType: 'pkce', detectSessionInUrl: Platform.OS === 'web' },
