@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CHAINS } from './chains.ts';
+import { keptList } from './lists.ts';
 import { type BranchPrices, type Failure, readChain } from './read.ts';
 import { savedBranches, saveToSupabase, SUPABASE_URL } from './save.ts';
 
@@ -49,7 +50,8 @@ const describe = ({ branch, items, promos }: BranchPrices) => {
 const failures: Failure[] = [];
 for (const chain of CHAINS.filter((c) => !positionals.length || positionals.includes(c.key))) {
   say(`${chain.key} (${chain.name})`);
-  const known = values.save ? await savedBranches(url, key!, chain).catch(() => []) : undefined;
+  const kept = await keptList(chain);
+  const known = kept.length ? kept : values.save ? await savedBranches(url, key!, chain).catch(() => []) : undefined;
   const result = await readChain(chain, {
     ...(known && { known }),
     ...(limit && { limit }),
