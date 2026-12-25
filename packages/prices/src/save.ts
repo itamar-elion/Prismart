@@ -1,4 +1,5 @@
 import type { Chain } from './chains.ts';
+import type { Fetch } from './http.ts';
 import type { Branch } from './parse.ts';
 import type { BranchPrices } from './read.ts';
 
@@ -31,12 +32,22 @@ export function toRow(chain: Chain, { branch, items, promos, priceFile }: Branch
   };
 }
 
-/** The key is the secret one, which passes over row level security. It never goes into the app. */
-export async function saveToSupabase(url: string, key: string, chain: Chain, prices: BranchPrices): Promise<void> {
-  await answer(await fetch(`${url}/rest/v1/rpc/save_branch_prices`, {
-    method: 'POST',
-    headers: { ...keyHeaders(key), 'content-type': 'application/json' },
-    body: JSON.stringify(toRow(chain, prices)),
-    signal: AbortSignal.timeout(120_000),
-  }));
+/**
+ * The key is the secret one, which passes over row level security. It never goes into the app.
+ * A database that is busy, or that ran out of time, is asked again: saving is all or nothing, so nothing is left halfway.
+ */
+export async function saveToSupabase(url: string, key: string, chain: Chain, prices: BranchPrices, send: Fetch = fetch,
+  wait = (ms: number): Promise<unknown> => new Promise((done) => setTimeout(done, ms))): Promise<void> {
+  const body = JSON.stringify(toRow(chain, prices));
+  for (let attempt = 1; ; attempt++) {
+    const response = await send(`${url}/rest/v1/rpc/save_branch_prices`, {
+      method: 'POST',
+      headers: { ...keyHeaders(key), 'content-type': 'application/json' },
+      body,
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (response.status < 500 || attempt === 3) return void (await answer(response));
+    await response.body?.cancel();
+    await wait(5000 * attempt);
+  }
 }
