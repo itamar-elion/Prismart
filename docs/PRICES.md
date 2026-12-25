@@ -11,8 +11,11 @@ ignores. Nothing is written to the database without `--save`. `npm run prices --
 
 - Portals change without notice. A chain or a branch that fails is reported, and what was saved for it before stays.
 - Files can be missing at night, while they are replaced. Run in the morning.
-- Some chains list their branches for only part of the day (an old log shows Rami Levy near 20:05, Osher Ad near
-  08:05). Until the list is up, `packages/prices/src/known-branches.json` stands in for it; `--branches` prints it.
+- Rami Levy and Osher Ad do not keep a list of their branches up, and when they do publish one is not known. An old log
+  shows Rami Levy's near 20:05 and Osher Ad's near 08:05, but neither was there from Thursday 2026-12-24 at 18:08 to
+  Friday 2026-12-25 at 20:30, looked for mostly every 12 minutes. Without a list their price files cannot be matched to
+  Jerusalem branches, so neither chain is read. When a list is found, its Jerusalem branches go into
+  `packages/prices/src/known-branches.json`, which stands in for the list from then on; `--branches` prints them.
 - Clubs and cards are kept with each promotion. Coupons, gifts of another product and deals by weight are left out.
 
 ## Every day, on a computer at home
@@ -23,11 +26,12 @@ Until further notice the prices are updated from the owner's Windows computer, w
 npm run prices:setup
 ```
 
-It asks for the Supabase secret key (dashboard, Project Settings, API Keys, Secret keys), keeps it in `.env.local`, which
-git ignores, and adds a task named "Prismart prices" to Windows: every day at 08:30 and 20:30, so that both chains that
-list their branches for part of the day are caught. A run that was missed because the computer was off starts when it is
-on again. It then runs once. `data/report.txt` says what the last run found, and `npm run prices:stop` removes the task.
-The task runs the code that is in this folder, so keep it on `dev`.
+It asks for the Supabase secret key (dashboard, Project Settings, API Keys, Secret keys), keeps it in `.env.local`,
+which git ignores, and adds a task named "Prismart prices" to Windows: every day at 08:30 and 20:30. Those hours were
+chosen to catch the branch lists of Rami Levy and Osher Ad, which has not worked so far (see above). A run that was
+missed because the computer was off starts when it is on again. It then runs once. `data/report.txt` says what the last
+run found, and `npm run prices:stop` removes the task. The task runs the code that is in this folder, so keep it on
+`dev`.
 
 ## The daily job on Cloudflare: the design, for later
 
@@ -36,8 +40,9 @@ nearly all of it waiting. Reading took 8.7 seconds of processor time, about 0.12
 
 - **Plan:** Workers Paid, 5 dollars a month for the account. The free plan allows 10 ms of processor time a run, a tenth
   of one branch. The paid plan includes 30 million ms a month; this needs about 0.3 million.
-- **Start:** a Cron Trigger in the morning starts a Workflow. A second one after 20:05 Israel time catches Rami Levy's list
-  of branches, which is then remembered in the database instead of `known-branches.json`. Cron times are in UTC.
+- **Start:** a Cron Trigger in the morning starts a Workflow. Others look for the branch lists of Rami Levy and Osher
+  Ad, at hours still to be found; a list is then remembered in the database instead of `known-branches.json`. Cron times
+  are in UTC.
 - **Work:** one step lists a chain's files, then one step for each branch downloads, reads and saves it. A step that fails
   is tried again alone. One file at a time: the largest seen is 9.2 MB unpacked, and a Worker has 128 MB.
 - **Skip what is known:** a branch whose file name was already saved is not read again.
