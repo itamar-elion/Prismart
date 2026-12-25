@@ -14,8 +14,9 @@ ignores. Nothing is written to the database without `--save`. `npm run prices --
 - Rami Levy and Osher Ad do not keep a list of their branches up, and when they do publish one is not known. An old log
   shows Rami Levy's near 20:05 and Osher Ad's near 08:05, but neither was there from Thursday 2026-12-24 at 18:08 to
   Friday 2026-12-25 at 20:30, looked for mostly every 12 minutes. Without a list their price files cannot be matched to
-  Jerusalem branches, so neither chain is read. When a list is found, its Jerusalem branches go into
-  `packages/prices/src/known-branches.json`, which stands in for the list from then on; `--branches` prints them.
+  Jerusalem branches, so neither chain is read. `npm run prices:lists` looks for both once and keeps what it finds in
+  `data/lists`, which stands in for the list from then on. `log.txt` there says when it looked and what it saw. To share a
+  list with other computers, put it into `packages/prices/src/known-branches.json`.
 - Clubs and cards are kept with each promotion. Coupons, gifts of another product and deals by weight are left out.
 
 ## Every day, on a computer at home
@@ -27,11 +28,13 @@ npm run prices:setup
 ```
 
 It asks for the Supabase secret key (dashboard, Project Settings, API Keys, Secret keys), keeps it in `.env.local`,
-which git ignores, and adds a task named "Prismart prices" to Windows: every day at 08:30 and 20:30. Those hours were
-chosen to catch the branch lists of Rami Levy and Osher Ad, which has not worked so far (see above). A run that was
+which git ignores, and adds a task named "Prismart prices" to Windows: every day at 08:30 and 20:30. A run that was
 missed because the computer was off starts when it is on again. It then runs once. `data/report.txt` says what the last
-run found, and `npm run prices:stop` removes the task. The task runs the code that is in this folder, so keep it on
-`dev`.
+run found, and `npm run prices:stop` removes the task.
+
+A second task, "Prismart branch lists", runs `npm run prices:lists` seven minutes past every hour. When both lists were
+found it removes itself, and the next daily run reads both chains. Both tasks run the code that is in this folder, so
+keep it on `dev`.
 
 ## The daily job on Cloudflare: the design, for later
 
