@@ -18,6 +18,8 @@ Decided by the owner on 2026-12-24: one build, once all of this is in `dev`.
    in similar apps.
 3. The build. Then the household uses only this list for a week, and one real trip is compared with its receipt.
 
+Built from `6d8d3d7` and sent to TestFlight on 2026-12-25, as 0.1.0 (2).
+
 ## 1. Prices
 
 Read the price and promotion files the chains must publish by law, every morning, for the branches in Jerusalem.
