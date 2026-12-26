@@ -1,8 +1,8 @@
 # Connecting the app
 
 The Supabase project is `vthiudykafqempxvtxyl` (Frankfurt). Its address and publishable key are in
-`mobile/src/supabase.ts`. The migrations up to `20261224234000_receipts.sql` were run on it on
-2026-12-24, through the SQL editor.
+`mobile/src/supabase.ts`. The migrations up to `20261225190000_save_changes_only.sql` were run on it
+by 2026-12-26, through the SQL editor.
 
 1. **Supabase:** run any newer files in `supabase/migrations`, in order.
 2. **Google Auth Platform:** set the branding and the audience (in testing mode, add everyone who will sign in as a
