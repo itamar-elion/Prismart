@@ -20,15 +20,15 @@ export async function keptList(chain: Chain, folder = FOLDER): Promise<Branch[]>
   return existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as Branch[]) : [];
 }
 
-/** Says what it found. The file is kept as it was published too, in case a Jerusalem branch is not recognised in it. */
+/** Says what it found. The file is kept as it was published too, in case it, or a Jerusalem branch in it, is not recognised. */
 export async function lookForList(chain: Chain, portal: Portal = openPortal(chain), folder = FOLDER): Promise<string> {
   try {
     const file = await portal.branches();
     const data = await file.read();
-    const all = parseBranches(await decode(data));
-    const found = all.filter(inJerusalem);
     await mkdir(folder, { recursive: true });
     await writeFile(join(folder, basename(file.name)), data);
+    const all = parseBranches(await decode(data));
+    const found = all.filter(inJerusalem);
     if (!found.length) return `${file.name}: ${all.length} branches, none recognised in Jerusalem`;
     await writeFile(fileOf(folder, chain), `${JSON.stringify(found, null, 2)}\n`);
     return `FOUND ${file.name}: ${all.length} branches, in Jerusalem: ${found.map((b) => `${b.storeId} ${b.name}`).join(', ')}`;
