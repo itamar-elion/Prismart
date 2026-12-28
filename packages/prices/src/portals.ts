@@ -58,14 +58,15 @@ function published(chain: Chain & { portal: 'published' }, http: Http): Portal {
     const form = { r: '', username: chain.user, password: '', Submit: 'Sign in', csrftoken: first };
     return token(await (await http.post(`${base}/login/user`, form)).text());
   };
+  /** Files with nothing in them are left out: Osher Ad puts up its list of branches empty. */
   const list = async (search: string): Promise<string[]> => {
     const csrftoken = await (signedIn ??= signIn());
     const answer = await http.post(`${base}/file/json/dir`, {
       sEcho: '1', iDisplayStart: '0', iDisplayLength: '100000', sSearch: search, cd: '/', csrftoken,
     });
-    const { aaData } = (await answer.json()) as { aaData?: { name: string }[] };
+    const { aaData } = (await answer.json()) as { aaData?: { name: string; size?: number }[] };
     if (!aaData) throw new Error(`${chain.name}: the portal gave no list of files`);
-    return aaData.map((row) => row.name).filter((name) => starts(name, search));
+    return aaData.filter((row) => row.size !== 0).map((row) => row.name).filter((name) => starts(name, search));
   };
   const file = (name: string): RemoteFile => ({ name, read: () => http.bytes(`${base}/file/d/${encodeURIComponent(name)}`) });
   return {

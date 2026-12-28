@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHAINS } from '../src/chains.ts';
 import { Http } from '../src/http.ts';
-import { openPortal } from '../src/portals.ts';
+import { NoBranchesFile, openPortal } from '../src/portals.ts';
 import { readChain } from '../src/read.ts';
 
 const chain = (key: string) => CHAINS.find((c) => c.key === key)!;
@@ -11,7 +11,7 @@ const STORES = '<Store><StoreId>7</StoreId><StoreName>א</StoreName><City>3000</
 const PRICES = '<Item><ItemCode>7290000000017</ItemCode><ItemName>קמח</ItemName><ItemPrice>5</ItemPrice></Item>';
 
 /** Behaves like publishedprices.co.il: a cookie that changes on sign-in, a redirect, and a token on each page. */
-function fakePublished(missing = '', stores = true) {
+function fakePublished(missing = '', stores = true, empty = false) {
   return async (url: string, init?: RequestInit): Promise<Response> => {
     const { pathname } = new URL(url);
     const cookie = new Headers(init?.headers).get('cookie');
@@ -27,7 +27,7 @@ function fakePublished(missing = '', stores = true) {
     if (pathname === '/file/json/dir') {
       assert.equal(form.get('csrftoken'), 'two');
       const names = [...(stores ? ['Stores1-000-20261224-0100.xml'] : []), 'PriceFull1-000-007-20261223-0100.gz', 'PriceFull1-000-007-20261224-0100.gz', 'PriceFull1-000-008-20261224-0100.gz'];
-      return Response.json({ aaData: names.filter((n) => n.startsWith(form.get('sSearch')!)).map((name) => ({ name })) });
+      return Response.json({ aaData: names.filter((n) => n.startsWith(form.get('sSearch')!)).map((name) => ({ name, size: empty && name.startsWith('Stores') ? 0 : 9 })) });
     }
     if (missing && pathname.includes(missing)) return new Response('gone', { status: 404 });
     if (pathname.includes('Stores')) return new Response(STORES);
@@ -90,4 +90,9 @@ test('without a list of branches, the remembered one is used', async () => {
 test('an empty memory in the database does not hide the list kept in the code', async () => {
   const result = await readChain(chain('osherad'), { portal: openPortal(chain('osherad'), new Http(fakePublished('', false), none)), known: [], save: async () => {} });
   assert.match(result.failures[0]!.reason, /no branches file/);
+});
+
+test('a list of branches with nothing in it counts as no list', async () => {
+  const portal = openPortal(chain('osherad'), new Http(fakePublished('', true, true), none));
+  await assert.rejects(portal.branches(), NoBranchesFile);
 });
