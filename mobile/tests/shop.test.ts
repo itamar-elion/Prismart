@@ -83,7 +83,7 @@ test('says what is missing, what is old, and leaves out the hidden', () => {
 test('an empty list, and products nobody sells, give no branch', () => {
   assert.equal(answerFor({ ...list, lines: [] }, PRICES, settingsOf(NOTHING_SET)).best, null);
   const none = answerFor({ ...list, lines: [{ id: 'x', quantity: 1, barcodes: ['99'] }] }, PRICES, settingsOf(NOTHING_SET));
-  assert.deepEqual([none.best, none.soldNowhere, none.cheapest], [null, ['x'], []]);
+  assert.deepEqual([none.best, none.soldNowhere, none.options], [null, ['x'], []]);
 });
 
 test('a split divides only the supermarket, and is over when its second stop is done', () => {

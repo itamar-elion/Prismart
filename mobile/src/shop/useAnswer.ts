@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import type { Settings } from '../settings/settings.ts';
 import { timeout } from '../supabase.ts';
 import type { Supabase } from '../supabase.ts';
-import { answerFor } from './answer.ts';
+import { answerFor, basketAt } from './answer.ts';
 import type { Answer } from './answer.ts';
 import { wantedFor } from './prices.ts';
 import type { Prices, Wanted } from './prices.ts';
@@ -22,7 +22,11 @@ export const askPrices = (supabase: Supabase): Ask => async (wanted) => {
 };
 
 /** An answer, with the list it was worked out for and the time of its prices. */
-export type Shown = { answer: Answer; lines: Lines; now: string };
+export type Shown = {
+  answer: Answer; lines: Lines; now: string;
+  /** The same basket at any of the branches in `answer.options`. */
+  at: (id: string) => Answer['best'];
+};
 
 /** The prices of what is asked about, a `wantedFor` as text. They are fetched again when it changes or the app comes back. */
 export function usePrices(ask: Ask | null, wanted: string) {
@@ -57,13 +61,16 @@ export function useAnswer(ask: Ask, lines: Lines, settings: Settings) {
   const wanted = JSON.stringify(wantedFor(lines.lines));
   const { prices, failed, retry } = usePrices(ask, wanted);
 
-  const { benefits, away, secondStop, leastSaving } = settings;
-  const input = JSON.stringify([lines, benefits, away, secondStop, leastSaving]);
+  const { benefits, clubs, away, secondStop, leastSaving } = settings;
+  const input = JSON.stringify([lines, benefits, clubs, away, secondStop, leastSaving]);
   useEffect(() => {
     // Prices of other products would make the new ones look as if nobody sells them.
     if (!prices || prices.wanted !== wanted) return;
     const timer = setTimeout(() => {
-      setShown({ answer: answerFor(lines, prices.prices, settings), lines, now: prices.prices.now, input });
+      setShown({
+        answer: answerFor(lines, prices.prices, settings), lines, now: prices.prices.now, input,
+        at: (id) => basketAt(id, lines, prices.prices, settings),
+      });
     }, DRAW_MS);
     return () => clearTimeout(timer);
     // `input` stands for the list and the settings, which are new objects every time.
