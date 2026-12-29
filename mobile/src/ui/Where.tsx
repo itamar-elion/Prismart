@@ -1,9 +1,10 @@
-import { findMatch } from '@prismart/match';
+import { amountOf, findMatch } from '@prismart/match';
 import type { Choice } from '@prismart/match';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { itemText } from '../list/amounts.ts';
 import { category } from '../list/categories.ts';
 import { setMatch, view } from '../list/list.ts';
 import type { Item, Snapshot } from '../list/list.ts';
@@ -118,6 +119,8 @@ function BasketPicker({ places, parts, costs, onChoose, onClose }: PickerProps) 
   );
 }
 
+const titleOf = (item: Item | undefined) => (item ? [amountOf(item).title] : []);
+
 const basketName = ({ place, category: part }: SubBasket) => (part ? category(part).name : place ?? 'סופר');
 
 type BasketProps = Omit<Props, 'start'> & {
@@ -152,7 +155,8 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, step, list, sett
   const { shown, failed, retry, working } = useAnswer(ask, basketLines(basket, snapshot.matches, guesses), isWhole ? own : { ...own, secondStop: false });
   const items = new Map(basket.items.map((item) => [item.id, item]));
   const guessed = basket.place === null ? [] : basket.items.filter((item) => guesses.has(item.id) && !findMatch(snapshot.matches, item.name)?.choice);
-  const names = (ids: string[]) => ids.flatMap((id) => items.get(id)?.name ?? []).join(', ');
+  const estimated = new Set(shown?.lines.estimated);
+  const names = (ids: string[]) => ids.flatMap((id) => titleOf(items.get(id))).join(', ');
   const best = shown?.answer.best ?? null;
 
   // A second stop is one that saves enough, or one that has what the best shop lacks.
@@ -202,7 +206,7 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, step, list, sett
   if (open && openBasket) {
     return (
       <ShopDetail
-        key={open.shop.id} basket={open} contents={contentsOf(open)} inside={openBasket} items={items} unpriced={unpriced} benefits={own.benefits} now={shown!.now}
+        key={open.shop.id} basket={open} contents={contentsOf(open)} inside={openBasket} items={items} unpriced={unpriced} estimated={estimated} benefits={own.benefits} now={shown!.now}
         going={going} onShop={onShop} onBack={() => setInside(null)} onHide={hide} onMap={pointOf(open.shop) && (() => showOnMap(open.shop.id))}
       />
     );
@@ -211,7 +215,7 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, step, list, sett
     const { main, second, split } = splitting;
     return (
       <SplitScreen
-        divided={splitting} items={items} now={shown!.now} onBack={() => setInside(null)} onHide={hide}
+        divided={splitting} items={items} estimated={estimated} now={shown!.now} onBack={() => setInside(null)} onHide={hide}
         onMove={(id, toSecond) => setMoved([...split.movedLineIds.filter((one) => one !== id), ...(toSecond ? [id] : [])])}
         onAccept={() => {
           const trip = { main: shopName(main), second: shopName(second), moved: split.movedLineIds };
@@ -225,7 +229,7 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, step, list, sett
 
   const product = (item: Item) => (
     <View key={item.id} style={styles.choose}>
-      <Txt style={shared.label}>{item.name}</Txt>
+      <Txt style={shared.label}>{itemText(item)}</Txt>
       <ProductLine
         products={products} item={item} match={findMatch(matches, item.name)}
         onChoose={(choice) => list.change((now) => setMatch(now, item.name, choice, Date.now()))}
@@ -244,7 +248,7 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, step, list, sett
   const cheapest = Math.min(...full.map(({ total }) => total));
   const row = (one: ShopBasket) => (
     <ShopRow
-      key={one.shop.id} basket={one} contents={contentsOf(one)} missing={one.missing.flatMap((id) => items.get(id)?.name ?? [])} cheapest={cheapest} sold={asked.length}
+      key={one.shop.id} basket={one} contents={contentsOf(one)} missing={one.missing.flatMap((id) => titleOf(items.get(id)))} cheapest={cheapest} sold={asked.length}
       now={shown!.now} onOpen={() => setInside({ shop: one.shop.id })}
     />
   );
@@ -321,7 +325,7 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, step, list, sett
                   {top.meters !== null && <Txt style={styles.near}>{`${farText(top.meters)} ממך`}</Txt>}
                 </View>
               </Pressable>
-              {!top.full && <Txt style={shared.warning}>{`חסר: ${few(top.missing.flatMap((id) => items.get(id)?.name ?? []))}`}</Txt>}
+              {!top.full && <Txt style={shared.warning}>{`חסר: ${few(top.missing.flatMap((id) => titleOf(items.get(id))))}`}</Txt>}
               {unpriced > 0 && <Txt style={shared.warning}>{`לא כולל ${countOf(unpriced)} בלי מחיר. הפירוט למטה.`}</Txt>}
               <Txt style={styles.near}>
                 {`${top.shop.address ? `${top.shop.address}. ` : ''}הערכה, לפי ${basis(top.shop, shown!.now)}.`}
@@ -487,6 +491,7 @@ function Unpriced({ answer: { best, soldNowhere }, lines, names, children }: Unp
   const nowhere = new Set(soldNowhere);
   const notes: [string, string][] = [
     ['בלי מחיר באף סניף שהושווה', best ? names(soldNowhere) : ''],
+    ['נספר ביחידות או בקופסאות, וחושב לפי משקל ממוצע', names(lines.estimated.filter((id) => !nowhere.has(id)))],
     ['חושב לפי קילו אחד לכל יחידה ברשימה', names(lines.weightAssumed.filter((id) => !nowhere.has(id)))],
   ];
   const told = notes.filter(([, text]) => text);

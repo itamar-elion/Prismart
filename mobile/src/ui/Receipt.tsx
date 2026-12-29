@@ -1,3 +1,4 @@
+import { amountOf } from '@prismart/match';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { exact, products } from '../shop/text.ts';
@@ -144,7 +145,7 @@ function Compared({ trip, partial, onAnswer, onUpdate }: ComparedProps) {
         </Txt>
       </View>
       {gaps.map((line) => <Difference key={line.id} line={line} onAnswer={(answer) => onAnswer(line, answer)} onUpdate={() => onUpdate(line)} />)}
-      {missing.length > 0 && <Txt style={styles.hint}>{`לא מצאנו בקבלה: ${missing.map(({ name }) => name).join(', ')}.`}</Txt>}
+      {missing.length > 0 && <Txt style={styles.hint}>{`לא מצאנו בקבלה: ${missing.map((line) => amountOf(line).title).join(', ')}.`}</Txt>}
       {extras.length > 0 && <Txt style={styles.hint}>{`היו בקבלה ולא ברשימה: ${extras.map(({ name }) => name).join(', ')}.`}</Txt>}
       {partial && <Txt style={styles.problem}>השורות שקראנו לא מגיעות לסכום של הקבלה, אז אולי חסרה שורה.</Txt>}
     </>
@@ -159,7 +160,7 @@ function Difference({ line, onAnswer, onUpdate }: { line: TripLine; onAnswer: (a
   const amount = Number(text.replace(',', '.'));
   return (
     <View style={styles.gap}>
-      <Txt style={styles.name}>{name}</Txt>
+      <Txt style={styles.name}>{amountOf(line).title}</Txt>
       {gap === 'promo' && <Txt style={styles.hint}>{`המבצע לא נכנס, ו${amounts}. לא נסמוך עליו שוב בסניף הזה.`}</Txt>}
       {gap === 'price' && <Txt style={styles.hint}>{`${amounts}. נזכור את המחיר הזה לסניף, עד שהרשת תעדכן אותו.`}</Txt>}
       {gap === 'product' && <Txt style={styles.hint}>{printed ? `קניתם מוצר אחר: ${printed}, ${exact(price ?? 0)}.` : `קניתם מוצר אחר. ${amounts}.`}</Txt>}

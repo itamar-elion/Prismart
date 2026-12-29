@@ -1,4 +1,6 @@
 import type { Line } from '@prismart/basket';
+import { amountOf, tillQuantity } from './amount.ts';
+import { looseOf } from './loose.ts';
 import { findMatch, readName } from './names.ts';
 import type { Name } from './names.ts';
 import { sizeIn } from './size.ts';
@@ -30,7 +32,7 @@ function packsFor(pieces: number, { words, size, packs }: Name, label: string): 
 
 /** The list as `whereToShop` takes it. Items without a product are reported, never guessed. */
 export function toLines(items: Wanted[], matches: Match[]): Lines {
-  const out: Lines = { lines: [], fixedLines: [], unmatched: [], weightAssumed: [] };
+  const out: Lines = { lines: [], fixedLines: [], unmatched: [], weightAssumed: [], estimated: [] };
   for (const { id, name, quantity, place } of items) {
     if (place !== null) {
       out.fixedLines.push({ id, shop: place });
@@ -44,13 +46,14 @@ export function toLines(items: Wanted[], matches: Match[]): Lines {
     const said = readName(name);
     // The number beside the item is what the person set last; the one inside the name counts while it was left at 1.
     let times = quantity === 1 ? said.count ?? 1 : quantity;
-    if (!choice.byWeight) times = packsFor(times, said, choice.label);
+    if (!choice.byWeight) times = tillQuantity({ name, quantity }, choice) ?? packsFor(times, said, choice.label);
     const line: Line = { id, quantity: times, barcodes: choice.barcodes };
     if (Object.keys(choice.chainCodes).length) line.chainCodes = choice.chainCodes;
     if (choice.byWeight) {
       line.byWeight = true;
-      if (said.size?.of === 'g') line.quantity = times * said.size.amount / 1000;
-      else out.weightAssumed.push(id);
+      line.quantity = tillQuantity({ name, quantity }, choice)!;
+      if (amountOf({ name, quantity }, choice).unit !== 'kilo') out.estimated.push(id);
+      else if (said.size?.of !== 'g' && !looseOf(said.words)) out.weightAssumed.push(id);
     }
     out.lines.push(line);
   }

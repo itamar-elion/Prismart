@@ -1,3 +1,4 @@
+import { amountOf } from '@prismart/match';
 import type { Choice, Match, Option, Options } from '@prismart/match';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -14,7 +15,7 @@ type QuestionProps = { question: Question; open: boolean; onOpen: (open: boolean
 
 /** Which product a name means. One line, so that the list stays in sight; once opened, it goes on to the next item. */
 export function ProductQuestion({ question: { item, options }, open, onOpen, onChoose }: QuestionProps) {
-  const title = `איזה מוצר הוא "${item.name}" אצלכם?`;
+  const title = `איזה מוצר הוא "${amountOf(item).title}" אצלכם?`;
   if (!open) {
     return (
       <Pressable

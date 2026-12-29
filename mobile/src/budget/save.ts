@@ -10,10 +10,13 @@ import type { Settings } from '../settings/settings.ts';
 import { toOffers } from '../shop/prices.ts';
 import type { Prices } from '../shop/prices.ts';
 import { about, exact, inShop, products, shopName } from '../shop/text.ts';
-import type { From, Trip } from '../trips/trips.ts';
+import type { From, Trip, TripLine } from '../trips/trips.ts';
 import { byCategory, month, monthOf, usualByCategory } from './budget.ts';
 
 export type Advice = { key: string; title: string; text: string; saving: string | null; from: From };
+
+/** How many of the product: five carrots on the list may be one bag. */
+const countOf = ({ quantity, expected }: TripLine) => (expected && !expected.byWeight ? expected.amount : quantity);
 
 const RECENT = 90 * DAY;
 /** A smaller difference isn't worth a line on the screen. */
@@ -38,7 +41,9 @@ function paid(trips: Trip[], now: number): Map<string, (Paid & { place: string }
   const all = new Map<string, (Paid & { place: string })[]>();
   for (const trip of [...trips].sort((a, b) => a.finishedAt - b.finishedAt)) {
     if (trip.finishedAt < now - RECENT || trip.finishedAt > now) continue;
-    for (const { code, name, quantity, price, priceFrom } of trip.lines) {
+    for (const line of trip.lines) {
+      const { code, name, price, priceFrom } = line;
+      const quantity = countOf(line);
       if (!shared(code) || price === null || priceFrom !== 'receipt' || !(quantity > 0)) continue;
       const one = { name, quantity, unit: price / quantity, shop: trip.shop.name, place: placeKey(trip), at: trip.finishedAt };
       all.set(code, [...(all.get(code) ?? []), one]);
@@ -107,7 +112,9 @@ export function regularBasket(trips: Trip[], now: number): { shop: string; lines
   const bought = new Map<string, { trips: Set<string>; quantity: number }>();
   for (const { id, shop, lines } of recent) {
     visits.set(shop.id!, (visits.get(shop.id!) ?? 0) + 1);
-    for (const { code, quantity } of lines) {
+    for (const line of lines) {
+      const { code } = line;
+      const quantity = countOf(line);
       if (shared(code) && quantity > 0) bought.set(code, { trips: (bought.get(code)?.trips ?? new Set()).add(id), quantity });
     }
   }

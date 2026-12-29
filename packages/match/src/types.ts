@@ -55,4 +55,6 @@ export type Lines = {
   unmatched: string[];
   /** Items sold by weight whose name gives no weight, so the quantity was taken as kilograms. */
   weightAssumed: string[];
+  /** Items that are counted by the piece or the box and sold by weight, so their weight is an average. */
+  estimated: string[];
 };

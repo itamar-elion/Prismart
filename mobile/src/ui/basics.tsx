@@ -56,19 +56,26 @@ export function Chip({ label, accessibilityLabel = label, selected, onPress }: C
   );
 }
 
-export function Stepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+type StepperProps = {
+  text: string;
+  /** null: as far as it goes. */
+  onLess: (() => void) | null;
+  onMore: (() => void) | null;
+};
+
+export function Stepper({ text, onLess, onMore }: StepperProps) {
   return (
     <View style={styles.stepper}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel="פחות" disabled={value <= 1} hitSlop={4}
-        onPress={() => onChange(Math.max(1, value - 1))} style={[styles.step, value <= 1 && styles.dim]}
+        accessibilityRole="button" accessibilityLabel="פחות" disabled={!onLess} hitSlop={4}
+        onPress={() => onLess?.()} style={[styles.step, !onLess && styles.dim]}
       >
         <Icon name="minus" />
       </Pressable>
-      <Text style={styles.count} accessibilityLabel={`כמות ${value}`}>{value}</Text>
+      <Text style={styles.count} accessibilityLabel={`כמות ${text}`}>{text}</Text>
       <Pressable
-        accessibilityRole="button" accessibilityLabel="עוד" disabled={value >= 999} hitSlop={4}
-        onPress={() => onChange(value + 1)} style={styles.step}
+        accessibilityRole="button" accessibilityLabel="עוד" disabled={!onMore} hitSlop={4}
+        onPress={() => onMore?.()} style={[styles.step, !onMore && styles.dim]}
       >
         <Icon name="plus" />
       </Pressable>

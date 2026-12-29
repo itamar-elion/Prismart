@@ -1,10 +1,14 @@
+import { amountOf, renamed, withAmount } from '@prismart/match';
+import type { Choice } from '@prismart/match';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { shownItem } from '../list/amounts.ts';
 import { category, exampleShop } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
 import type { Nearby } from '../nearby/useNearby.ts';
-import { Button, Field, Icon, Stepper, Txt } from './basics.tsx';
+import { AmountPicker } from './AmountPicker.tsx';
+import { Button, Field, Icon, Txt } from './basics.tsx';
 import { CategoryChips } from './Composer.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
 import { color, font } from './theme.ts';
@@ -17,7 +21,7 @@ type Props = {
   nearby: Nearby | null;
   open: boolean;
   /** The product chosen for it, so that whoever shops takes the right one. */
-  label?: string;
+  choice?: Choice | null;
   /** Choosing that product, when there are prices to choose from. */
   product?: ReactNode;
   onToggle: () => void;
@@ -27,14 +31,16 @@ type Props = {
   onRemove: () => void;
 };
 
-export function ItemRow({ item, tint, place, shops, nearby, open, label, product, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
+export function ItemRow({ item, tint, place, shops, nearby, open, choice, product, onToggle, onTick, onEdit, onPlace, onRemove }: Props) {
   const bought = item.bought !== null;
-  const amount = item.quantity === 1 ? '' : `, כמות ${item.quantity}`;
+  const { title, amount, note } = shownItem(item, choice);
+  const label = choice && choice.label !== title ? choice.label : '';
+  const small = [note, label].filter(Boolean).join(' · ');
   return (
     <View>
       <View style={styles.row}>
         <Pressable
-          accessibilityRole="checkbox" aria-checked={bought} accessibilityLabel={item.name + amount + (label && label !== item.name ? `, ${label}` : '')}
+          accessibilityRole="checkbox" aria-checked={bought} accessibilityLabel={[title, amount.replace('×', 'כמות '), note, label].filter(Boolean).join(', ')}
           onPress={onTick} style={styles.tick}
         >
           <View style={[styles.box, { borderColor: tint }, bought && { backgroundColor: tint }]}>
@@ -42,22 +48,23 @@ export function ItemRow({ item, tint, place, shops, nearby, open, label, product
           </View>
         </Pressable>
         <Pressable
-          accessibilityRole="button" accessibilityLabel={`עריכה: ${item.name}`} aria-expanded={open}
+          accessibilityRole="button" accessibilityLabel={`עריכה: ${title}`} aria-expanded={open}
           onPress={onToggle} style={styles.name}
         >
           <View style={styles.what}>
-            <Txt style={[styles.nameText, bought && styles.bought]}>{item.name}</Txt>
-            {label && label !== item.name && !bought && !open && <Txt numberOfLines={1} style={styles.label}>{label}</Txt>}
+            <Txt style={[styles.nameText, bought && styles.bought]}>{title}</Txt>
+            {small !== '' && !bought && !open && <Txt numberOfLines={note && label ? 2 : 1} style={styles.label}>{small}</Txt>}
           </View>
-          {item.quantity !== 1 && <Txt style={styles.amount}>{`×${item.quantity}`}</Txt>}
+          {amount !== '' && <Txt style={styles.amount}>{amount}</Txt>}
           <Icon name={open ? 'up' : 'down'} tint={color.muted} size={18} />
         </Pressable>
       </View>
       {open && (
         <View style={styles.editor}>
-          <View style={styles.line}>
-            <NameField key={item.name} name={item.name} onSave={(name) => onEdit({ name })} />
-            <Stepper value={item.quantity} onChange={(quantity) => onEdit({ quantity })} />
+          <NameField key={title} name={title} onSave={(name) => onEdit(renamed(item, name, choice))} />
+          <View style={styles.amounts}>
+            <AmountPicker amount={amountOf(item, choice)} onChange={(next) => onEdit(changed(item, withAmount(title, next)))} />
+            {note !== '' && <Txt style={styles.note}>{note}</Txt>}
           </View>
           {product}
           <Sorting item={item} place={place} shops={shops} nearby={nearby} onEdit={onEdit} onPlace={onPlace} />
@@ -66,6 +73,11 @@ export function ItemRow({ item, tint, place, shops, nearby, open, label, product
       )}
     </View>
   );
+}
+
+/** Only what is different, so that a change of the amount doesn't undo a new name from another phone. */
+function changed(item: Item, next: Pick<Item, 'name' | 'quantity'>): Partial<Pick<Item, 'name' | 'quantity'>> {
+  return { ...(next.name !== item.name && { name: next.name }), ...(next.quantity !== item.quantity && { quantity: next.quantity }) };
 }
 
 type SortingProps = Pick<Props, 'item' | 'place' | 'shops' | 'nearby' | 'onEdit' | 'onPlace'>;
@@ -106,7 +118,7 @@ function NameField({ name, onSave }: { name: string; onSave: (name: string) => v
     else if (next !== name) onSave(next);
   };
   return (
-    <Field value={text} onChangeText={setText} onBlur={save} maxLength={200} accessibilityLabel="שם המוצר" style={styles.field} />
+    <Field value={text} onChangeText={setText} onBlur={save} maxLength={200} accessibilityLabel="שם המוצר" />
   );
 }
 
@@ -122,7 +134,8 @@ const styles = StyleSheet.create({
   amount: { fontFamily: font.label, color: color.violet },
   editor: { gap: 12, paddingHorizontal: 14, paddingTop: 4, paddingBottom: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  field: { flex: 1, minWidth: 0 },
+  amounts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  note: { fontSize: 15, lineHeight: 20, color: color.muted },
   sorted: { flex: 1, fontSize: 16, lineHeight: 22 },
   change: { paddingHorizontal: 4 },
   question: { fontFamily: font.label, fontSize: 16 },

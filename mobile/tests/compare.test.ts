@@ -17,7 +17,7 @@ const pricesOf = (...branches: Prices['branches']): Prices => ({
   products: ['71', '72', '73'].map((code) => ({ code, barcode: code, name: code, weighted: false })),
 });
 const lines = ['71', '72', '73', '99'].map((code) => ({ id: code, quantity: 1, barcodes: [code] }));
-const list = { lines, fixedLines: [], unmatched: [], weightAssumed: [] };
+const list = { lines, fixedLines: [], unmatched: [], weightAssumed: [], estimated: [] };
 const settings = settingsOf(NOTHING_SET);
 const ids = (all: { shop: { id: string } }[]) => all.map((one) => one.shop.id);
 

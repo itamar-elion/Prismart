@@ -1,12 +1,13 @@
-import { findMatch } from '@prismart/match';
+import { amountOf, findMatch, together } from '@prismart/match';
 import type { Choice } from '@prismart/match';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { itemText, valueText } from '../list/amounts.ts';
 import { category, exampleShop, sameName } from '../list/categories.ts';
-import { doubled, join, joinedQuantity, unjoin } from '../list/doubles.ts';
+import { doubled, join, larger, unjoin } from '../list/doubles.ts';
 import { boughtItems, groups, placeOf, shops as namedShops, unanswered } from '../list/groups.ts';
 import type { Group } from '../list/groups.ts';
 import { addItem, buy, editItem, removeItems, restoreItems, setMatch, setPlace, unbuy, view } from '../list/list.ts';
@@ -99,7 +100,7 @@ export function ListScreen({
   const remove = (items: Item[]) => {
     list.change((now) => removeItems(now, items, Date.now()));
     setBar({
-      text: items.length === 1 ? `נמחק: ${items[0]!.name}` : `נמחקו ${items.length} מוצרים`,
+      text: items.length === 1 ? `נמחק: ${itemText(items[0]!)}` : `נמחקו ${items.length} מוצרים`,
       action: 'ביטול',
       run: () => list.change((now) => restoreItems(now, items, Date.now())),
     });
@@ -118,7 +119,7 @@ export function ListScreen({
     list.change((now) => buy(now, item, at));
     // The row leaves at once and the next one takes its place, so a slip of the finger is easy.
     setBar({
-      text: `נקנה: ${item.name}`,
+      text: `נקנה: ${itemText(item)}`,
       action: 'ביטול',
       run: () => {
         onTick?.(item, null);
@@ -133,19 +134,19 @@ export function ListScreen({
       return true;
     }
     // Two people often write the same thing. Whether more is wanted is theirs to say.
-    const quantity = there.quantity + item.quantity;
+    const both = together(there, item);
+    const { title } = amountOf(there);
     setBar({
-      text: `${there.name} כבר ברשימה`,
-      action: `שינוי ל־${quantity}`,
-      run: () => list.change((now) => editItem(now, there, Date.now(), { quantity })),
+      text: `${title} כבר ברשימה`,
+      action: `שינוי ל־${valueText(amountOf(both)).replace('×', '')}`,
+      run: () => list.change((now) => editItem(now, there, Date.now(), both)),
     });
     return false;
   };
   const joinRows = (rows: Item[]) => {
-    const quantity = joinedQuantity(rows);
     list.change((now) => join(now, rows, Date.now()));
     setBar({
-      text: `נשאר ברשימה: ${rows[0]!.name}${quantity === 1 ? '' : ` ×${quantity}`}`,
+      text: `נשאר ברשימה: ${itemText(larger(rows))}`,
       action: 'ביטול',
       run: () => list.change((now) => unjoin(now, rows, Date.now())),
     });
@@ -153,7 +154,7 @@ export function ListScreen({
   };
   const match = (item: Item, choice: Choice | null) => {
     list.change((now) => setMatch(now, item.name, choice, Date.now()));
-    if (choice) setBar({ text: `${item.name}: ${choice.label}`, action: 'שינוי', run: () => setOpen(item.id) });
+    if (choice) setBar({ text: `${amountOf(item, choice).title}: ${choice.label}`, action: 'שינוי', run: () => setOpen(item.id) });
   };
   /** A choice says nothing about what is bought at a shop of its own. */
   const matchOf = (item: Item) => (placeOf(shown.places, item.category) === null ? findMatch(shown.matches, item.name) : undefined);
@@ -161,7 +162,7 @@ export function ListScreen({
     <ItemRow
       key={item.id} item={item} tint={tint} place={placeOf(shown.places, item.category)} shops={shops} nearby={nearby}
       open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)}
-      label={products ? matchOf(item)?.choice?.label : undefined}
+      choice={products ? matchOf(item)?.choice : undefined}
       product={products && placeOf(shown.places, item.category) === null && (
         <ProductLine
           products={products} item={item} match={findMatch(shown.matches, item.name)} onChoose={(choice) => match(item, choice)}
@@ -223,8 +224,8 @@ export function ListScreen({
             )}
             {twice && !writing && (
               <View style={styles.twice}>
-                <Txt style={styles.shrink}>{`${twice[0]!.name} מופיע ברשימה יותר מפעם אחת.`}</Txt>
-                <Button label="לאחד" tone="plain" accessibilityLabel={`לאחד: ${twice[0]!.name}`} style={styles.clear} onPress={() => joinRows(twice)} />
+                <Txt style={styles.shrink}>{`${amountOf(twice[0]!).title} מופיע ברשימה יותר מפעם אחת.`}</Txt>
+                <Button label="לאחד" tone="plain" accessibilityLabel={`לאחד: ${amountOf(twice[0]!).title}`} style={styles.clear} onPress={() => joinRows(twice)} />
               </View>
             )}
             {which && !question && !writing && (

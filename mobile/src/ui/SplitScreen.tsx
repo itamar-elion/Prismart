@@ -1,6 +1,7 @@
 import type { OwnSplit } from '@prismart/basket';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { itemText } from '../list/amounts.ts';
 import type { Item } from '../list/list.ts';
 import type { Divided } from '../shop/answer.ts';
 import { farText, metersTo, pointOf } from '../shop/near.ts';
@@ -9,11 +10,13 @@ import { about, basis, exact, inShop, products as countOf, shopName } from '../s
 import { Button, Txt } from './basics.tsx';
 import { Basket, Thing } from './Basket.tsx';
 import { color, font, SECOND } from './theme.ts';
-import { BackTo, NotThere, shared } from './whereParts.tsx';
+import { AVERAGE, BackTo, NotThere, shared } from './whereParts.tsx';
 import type { OnHide } from './whereParts.tsx';
 
 type Props = {
   divided: Divided; items: Map<string, Item>; now: string;
+  /** Items whose weight is an average. */
+  estimated: ReadonlySet<string>;
   /** Moves an item to the other basket. */
   onMove: (id: string, toSecond: boolean) => void;
   onAccept: () => void; onBack: () => void; onHide: OnHide;
@@ -42,7 +45,7 @@ export function splitText({ main, split }: Divided): string {
 }
 
 /** Two baskets, and which of them each item goes into. */
-export function SplitScreen({ divided, items, now, onMove, onAccept, onBack, onHide, onMap }: Props) {
+export function SplitScreen({ divided, items, estimated, now, onMove, onAccept, onBack, onHide, onMap }: Props) {
   const insets = useSafeAreaInsets();
   const { main, second, split, prices } = divided;
   const between = metersTo(pointOf(main), second);
@@ -102,7 +105,7 @@ export function SplitScreen({ divided, items, now, onMove, onAccept, onBack, onH
           {rows.map((item) => (
             <View key={item.id} style={[styles.row, shared.under]}>
               <Thing name={item.name} category={item.category} size={24} />
-              <Txt style={shared.what}>{item.name}</Txt>
+              <Txt style={shared.what}>{itemText(item)}</Txt>
               {choice(item, main, prices.main.get(item.id), !moved.has(item.id) && prices.main.has(item.id), color.violet, '#F3F0FF', false)}
               {choice(item, second, prices.second.get(item.id), moved.has(item.id), SECOND, '#EAF3FB', true)}
             </View>
@@ -111,6 +114,7 @@ export function SplitScreen({ divided, items, now, onMove, onAccept, onBack, onH
         {unpriced.length > 0 && (
           <Txt style={shared.hint}>{`בלי מחיר בשתי החנויות, ונשארים ברשימה של ${shopName(main)}: ${unpriced.map(({ name }) => name).join(', ')}.`}</Txt>
         )}
+        {rows.some(({ id }) => estimated.has(id)) && <Txt style={shared.hint}>{AVERAGE}</Txt>}
         <Txt style={shared.hint}>{`הערכה. ${shopName(main)}: ${basis(main, now)}. ${shopName(second)}: ${basis(second, now)}.`}</Txt>
         <NotThere key={second.id} shop={second} onHide={onHide} />
       </ScrollView>

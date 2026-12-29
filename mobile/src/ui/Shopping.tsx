@@ -1,8 +1,10 @@
 import { findMatch } from '@prismart/match';
+import type { Choice } from '@prismart/match';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { shownItem } from '../list/amounts.ts';
 import { category } from '../list/categories.ts';
 import { addItem, buy, removeItems, restoreItems, setMatch, unbuy, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
@@ -207,7 +209,7 @@ function InShop({ trip, draft, here, elsewhere, known, order, matches, ask, sett
   const line = (row: Row) => (
     <ShopRow
       key={row.id} row={row} expected={expected?.get(row.id) ?? null}
-      label={findMatch(matches, row.name)?.choice?.label ?? null} onTick={() => onTick(row)}
+      choice={findMatch(matches, row.name)?.choice ?? null} onTick={() => onTick(row)}
     />
   );
 
@@ -268,24 +270,26 @@ function InShop({ trip, draft, here, elsewhere, known, order, matches, ask, sett
   );
 }
 
-type ShopRowProps = { row: Row; expected: Expected | null; label: string | null; onTick: () => void };
+type ShopRowProps = { row: Row; expected: Expected | null; choice: Choice | null; onTick: () => void };
 
 /** The whole row ticks: in a shop there is one free hand, and nothing here to edit. */
-function ShopRow({ row: { name, quantity, ticked }, expected, label, onTick }: ShopRowProps) {
-  const product = expected?.product ?? label;
-  const details = [product === name ? null : product, expected?.promo ? 'במבצע' : null].filter(Boolean).join(' · ');
+function ShopRow({ row, expected, choice, onTick }: ShopRowProps) {
+  const { ticked } = row;
+  const { title, amount, note } = shownItem(row, choice);
+  const product = expected?.product ?? choice?.label;
+  const details = [note, product === title ? null : product, expected?.promo ? 'במבצע' : null].filter(Boolean).join(' · ');
   return (
     <Pressable
       accessibilityRole="checkbox" aria-checked={ticked !== null}
-      accessibilityLabel={[name, quantity === 1 ? '' : `כמות ${quantity}`, details].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, amount.replace('×', 'כמות '), details].filter(Boolean).join(', ')}
       onPress={onTick} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
     >
       <View style={[styles.box, ticked && styles.boxOn]}>{ticked && <Icon name="check" tint={color.card} size={20} />}</View>
       <View style={styles.what}>
-        <Txt style={[styles.name, ticked && styles.done]}>{name}</Txt>
+        <Txt style={[styles.name, ticked && styles.done]}>{title}</Txt>
         {details !== '' && !ticked && <Txt numberOfLines={1} style={styles.hint}>{details}</Txt>}
       </View>
-      {quantity !== 1 && <Txt style={styles.amount}>{`×${quantity}`}</Txt>}
+      {amount !== '' && <Txt style={styles.amount}>{amount}</Txt>}
       {expected && <Txt style={[styles.price, ticked && { color: color.muted }]}>{exact(expected.price)}</Txt>}
     </Pressable>
   );
