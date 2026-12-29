@@ -17,7 +17,14 @@ export type Line = {
 export type FixedLine = { id: string; shop: string };
 
 /** `id` is unique among all branches. `chain` is the key used in `Household`. */
-export type BranchOffer = { id: string; chain: string; items: Item[]; promos: Promo[] };
+export type BranchOffer = {
+  id: string;
+  chain: string;
+  items: Item[];
+  promos: Promo[];
+  /** Only some of what it sells is known. While a line has no price there, it can be the second stop but not the main shop. */
+  partial?: true;
+};
 
 export type Benefit = {
   id: string;

@@ -121,7 +121,7 @@ const FEWEST = 3;
 /** Where the regular basket costs less today. Compares only products that both branches sell. */
 export function cheaperShop({ shop, lines }: { shop: string; lines: Line[] }, prices: Prices, settings: Settings): Advice | null {
   const { household } = forBasket(settings);
-  const offers = toOffers(prices, (one) => one.id === shop || !isAway(settings.away, one));
+  const offers = toOffers(prices, (one) => one.id === shop || (!one.fromReceipts && !isAway(settings.away, one)));
   const home = offers.find(({ id }) => id === shop);
   if (!home) return null;
   const sold = new Set(priceBasket(home, lines, household, prices.now).lines.map(({ lineId }) => lineId));

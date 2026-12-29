@@ -14,14 +14,19 @@ import type { SettingsStore } from '../settings/useSettings.ts';
 import { linesOf } from '../shop/answer.ts';
 import type { Answer } from '../shop/answer.ts';
 import type { Shop } from '../shop/prices.ts';
-import { about, age, exact, inShop, products as countOf, shopName } from '../shop/text.ts';
+import { about, age, basis, exact, inShop, products as countOf, shopName } from '../shop/text.ts';
 import { useAnswer } from '../shop/useAnswer.ts';
 import type { Ask } from '../shop/useAnswer.ts';
+import { sameShop } from '../trips/shopping.ts';
 import type { TripShop } from '../trips/trips.ts';
 import { AwayPlaces } from './AwayPlaces.tsx';
 import { Button, Chip, Icon, Txt } from './basics.tsx';
 import { ProductLine } from './ProductPicker.tsx';
 import { color, font, SECOND } from './theme.ts';
+
+/** A shop that is known only from receipts has no branch that a trip could be priced by. */
+const tripShop = (shop: Shop): TripShop =>
+  (shop.fromReceipts ? { id: null, chain: null, name: shopName(shop) } : { id: shop.id, chain: shop.chain, name: shopName(shop) });
 
 /** How many old branches are named before the rest are only counted. */
 const MOST_NAMED = 4;
@@ -80,10 +85,10 @@ export function WhereScreen({ list, settings, products, ask, onClose, onShop, go
           <Txt style={styles.total}>{`בערך ${about(best.basket.finalTotal)}`}</Txt>
           <Uncounted count={shown.lines.unmatched.length + best.basket.missing.length} />
           <Txt style={styles.hint}>
-            {`${best.shop.address ? `${best.shop.address}. ` : ''}זו הערכה, לפי מחירים ${age(best.shop.asOf, shown.now)}.`}
+            {`${best.shop.address ? `${best.shop.address}. ` : ''}זו הערכה, לפי ${basis(best.shop, shown.now)}.`}
           </Txt>
           {onShop && (
-            <ShopHere key={best.shop.id} going={going} shop={{ id: best.shop.id, chain: best.shop.chain, name: shopName(best.shop) }} onShop={onShop} />
+            <ShopHere key={best.shop.id} going={going} shop={tripShop(best.shop)} onShop={onShop} />
           )}
           <NotThere key={best.shop.id} shop={best.shop} onHide={hide} />
         </View>
@@ -98,7 +103,7 @@ export function WhereScreen({ list, settings, products, ask, onClose, onShop, go
           <Txt>{names(split.split.movedLineIds)}</Txt>
           <View>
             <Txt style={styles.hint}>{`${shopName(best.shop)}: בערך ${about(split.split.main.finalTotal)}`}</Txt>
-            <Txt style={styles.hint}>{`${shopName(split.shop)}: בערך ${about(split.split.second.finalTotal)}, לפי מחירים ${age(split.shop.asOf, shown!.now)}`}</Txt>
+            <Txt style={styles.hint}>{`${shopName(split.shop)}: בערך ${about(split.split.second.finalTotal)}, לפי ${basis(split.shop, shown!.now)}`}</Txt>
           </View>
           <View style={styles.buttons}>
             <Button
@@ -167,7 +172,7 @@ function ShopHere({ going, shop, onShop }: { going: () => TripShop | null; shop:
   const [other, setOther] = useState<TripShop | null>(null);
   const press = () => {
     const now = going();
-    if (now && now.id !== shop.id) setOther(now);
+    if (now && !sameShop(now, shop)) setOther(now);
     else onShop(shop);
   };
   if (!other) return <Button label="לקנות כאן" style={styles.go} onPress={press} />;
@@ -189,7 +194,7 @@ function NotThere({ shop, onHide }: { shop: Shop; onHide: (place: { id: string; 
       {open && (
         <View style={styles.chips}>
           <Chip label="להסתיר את הסניף" onPress={() => onHide({ id: shop.id, name: shopName(shop) })} />
-          <Chip label={`להסתיר את כל ${shop.chainName}`} onPress={() => onHide({ id: shop.chain, name: shop.chainName })} />
+          {!shop.fromReceipts && <Chip label={`להסתיר את כל ${shop.chainName}`} onPress={() => onHide({ id: shop.chain, name: shop.chainName })} />}
         </View>
       )}
     </>
@@ -260,7 +265,7 @@ function Cheapest({ answer: { cheapest, compared }, now }: { answer: Answer; now
       {cheapest.map(({ shop, row }) => (
         <Row
           key={shop.id} title={shopName(shop)} price={about(row.finalTotal)}
-          details={[row.missing ? `בלי ${countOf(row.missing)} שאין שם` : '', `מחירים ${age(shop.asOf, now)}`]}
+          details={[row.missing ? `בלי ${countOf(row.missing)} שאין שם` : '', shop.fromReceipts ? `לפי ${basis(shop, now)}` : basis(shop, now)]}
         />
       ))}
       <Txt style={styles.hint}>

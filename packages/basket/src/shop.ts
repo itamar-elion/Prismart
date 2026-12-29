@@ -97,12 +97,16 @@ export function whereToShop({ lines, fixedLines = [], branches, household, thres
     return { branch, picked, row };
   }).sort((a, b) => a.row.comparedTotal - b.row.comparedTotal || a.row.missing - b.row.missing || before(a.row.branchId, b.row.branchId));
 
+  // What a partial branch lacks is unknown rather than not sold, so with a gap it isn't put before the others.
+  const partial = new Set(branches.flatMap((branch) => (branch.partial ? [branch.id] : [])));
+  const whole = ranked.filter(({ row }) => !partial.has(row.branchId) || row.missing <= soldNowhere.length);
+  const sells = ({ picked }: (typeof ranked)[number]) => picked.count > 0;
   // Only a branch that sells something can be the main shop.
-  const main = ranked.find(({ picked }) => picked.count > 0);
+  const main = whole.find(sells) ?? ranked.find(sells);
   const advice: Advice = {
     single: main ? toBasket(main.picked, lines, everyLine) : null,
     split: null,
-    ranking: ranked.map(({ row }) => row),
+    ranking: (whole.some(sells) ? whole : ranked).map(({ row }) => row),
     soldNowhere: soldNowhere.map((line) => lines[line]!.id),
     fixedLines,
   };
