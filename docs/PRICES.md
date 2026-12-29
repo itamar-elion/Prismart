@@ -11,13 +11,12 @@ ignores. Nothing is written to the database without `--save`. `npm run prices --
 
 - Portals change without notice. A chain or a branch that fails is reported, and what was saved for it before stays.
 - Files can be missing at night, while they are replaced. Run in the morning.
-- Rami Levy and Osher Ad do not keep a list of their branches up, and when they do publish one is not known. An old log
-  shows Rami Levy's near 20:05 and Osher Ad's near 08:05, but neither was there from Thursday 2026-12-24 at 18:08 to
-  Friday 2026-12-25 at 20:30, looked for mostly every 12 minutes. Since Sunday 2026-12-27 Osher Ad puts a file up (15:35
-  that day, 08:05 on Monday), but with nothing in it; Rami Levy had none by Monday 20:07. Without a list their price
-  files cannot be matched to Jerusalem branches, so neither chain is read. `npm run prices:lists` looks for both once
-  and keeps what it finds in `data/lists`, which stands in for the list from then on. `log.txt` there says when it
-  looked and what it saw. To share a list with other computers, put it into `packages/prices/src/known-branches.json`.
+- Rami Levy and Osher Ad put a list of their branches up only now and then. Without a list their price files cannot be
+  matched to Jerusalem branches. Rami Levy's was there on Tuesday 2026-12-29 at 17:07 (its name says 16:49), and at no
+  look since Thursday 2026-12-24 at 18:08; its Jerusalem branches are in `packages/prices/src/known-branches.json`,
+  which stands in for the list. Osher Ad's file has been up since Sunday 2026-12-27, but with nothing in it, so that
+  chain is not read yet. `npm run prices:lists` looks for both once and keeps what it finds in `data/lists`, which goes
+  before `known-branches.json`. `log.txt` there says when it looked and what it saw.
 - Clubs and cards are kept with each promotion. Coupons, gifts of another product and deals by weight are left out.
 
 ## Every day, on a computer at home
