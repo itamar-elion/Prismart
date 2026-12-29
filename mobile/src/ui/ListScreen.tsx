@@ -18,9 +18,14 @@ import { useQuestion } from '../match/useProducts.ts';
 import type { Nearby } from '../nearby/useNearby.ts';
 import type { HistoryStore } from '../runout/store.ts';
 import type { Purchase } from '../runout/suggest.ts';
-import { setTrip } from '../settings/settings.ts';
+import { setTrip, settingsOf } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
+import { placeBaskets, placeKey, sumOf } from '../shop/baskets.ts';
+import type { BasketPrice } from '../shop/baskets.ts';
+import { about, products as countOf, shopName } from '../shop/text.ts';
 import { currentTrip } from '../shop/trip.ts';
+import type { Ask } from '../shop/useAnswer.ts';
+import { useBaskets, useGuesses } from '../shop/useBaskets.ts';
 import { useTrip } from '../shop/useTrip.ts';
 import type { OnTick } from '../trips/atHome.ts';
 import { Button, Icon, Txt } from './basics.tsx';
@@ -47,13 +52,15 @@ type Props = {
   notice?: string;
   onMenu?: () => void;
   onSettings?: () => void;
-  /** Opens the answer to where to shop. */
-  onWhere?: () => void;
+  /** Compares the prices of one basket, or of the one that is chosen there. */
+  onWhere?: (basket?: string) => void;
+  /** null: no account, and so no prices. */
+  ask?: Ask | null;
   onTick?: OnTick | null;
 };
 
 export function ListScreen({
-  list, products = null, history, nearby, settings = null, notice, onMenu, onSettings, onWhere, onTick,
+  list, products = null, history, nearby, settings = null, notice, onMenu, onSettings, onWhere, ask = null, onTick,
 }: Props) {
   const { state, ready, status } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const [open, setOpen] = useState<string | null>(null);
@@ -66,6 +73,10 @@ export function ListScreen({
   const shown = view(state);
   const trip = currentTrip(useTrip(settings), shown);
   const which = useQuestion(products, toMatch(shown));
+  const ownOf = () => settings?.get() ?? null;
+  const own = useSyncExternalStore(settings?.subscribe ?? never, ownOf, ownOf);
+  const baskets = placeBaskets(shown, trip);
+  const costs = useBaskets(products && ask, baskets, shown.matches, useGuesses(products, shown), own && settingsOf(own.state));
 
   useEffect(() => {
     if (!bar) return;
@@ -81,6 +92,8 @@ export function ListScreen({
   const question = unanswered(shown);
   const twice = doubled(shown.items);
   const tintOf = ({ place, second }: Group) => (second ? SECOND : placeColor(place, shops));
+  const costOf = (group: Group) => costs?.get(placeKey(group.place, group.second));
+  const whole = costs && sumOf(baskets.flatMap(({ key }) => costs.get(key) ?? []));
   const waiting = status === 'waiting' && state.queue.length > 0;
 
   const remove = (items: Item[]) => {
@@ -227,13 +240,12 @@ export function ListScreen({
                 {bought.length ? 'הכול נקנה.' : 'הרשימה ריקה. כותבים למעלה מה חסר, גם כמה מוצרים יחד עם פסיקים ביניהם.'}
               </Txt>
             )}
-            {onWhere && products && byPlace.some(({ place }) => place === null) && (
-              <Button label="איפה לקנות" onPress={onWhere} />
-            )}
+            {onWhere && products && byPlace.length > 0 && <Planned whole={whole} stops={byPlace.length} onWhere={() => onWhere()} />}
             {byPlace.map((group) => (
               <Section
                 key={`${group.place ?? ''}|${group.second ?? ''}`} title={group.branch ?? group.place ?? 'סופר'} count={group.items.length}
-                tint={tintOf(group)}
+                tint={tintOf(group)} cost={costOf(group)} place={group.place} split={group.branch !== undefined}
+                onCost={onWhere && (() => onWhere(placeKey(group.place)))}
                 action={group.second && settings && (
                   <Button
                     label="ביטול הפיצול" tone="plain" style={styles.clear}
@@ -272,16 +284,52 @@ export function ListScreen({
   );
 }
 
-type SectionProps = { title: string; count: number; tint: string; action?: ReactNode; children: ReactNode };
+/** What everything on the list should cost, and the way to compare. */
+function Planned({ whole, stops, onWhere }: { whole: Omit<BasketPrice, 'shop'> | null; stops: number; onWhere: () => void }) {
+  const total = whole?.total ?? null;
+  return (
+    <View style={styles.planned}>
+      {total !== null && (
+        <View style={styles.sum}>
+          <Txt style={styles.sumTitle}>{stops > 1 ? `מתוכנן ל־${stops} הקניות הקרובות` : 'מתוכנן לקנייה הקרובה'}</Txt>
+          <Txt style={styles.sumTotal}>{`בערך ${about(total)}`}</Txt>
+          {whole!.uncounted > 0 && <Txt style={styles.sumNote}>{`לא כולל ${countOf(whole!.uncounted)} בלי מחיר`}</Txt>}
+        </View>
+      )}
+      <Button label="השוואת מחירים" onPress={onWhere} style={total === null && styles.wide} />
+    </View>
+  );
+}
 
-function Section({ title, count, tint, action, children }: SectionProps) {
+type SectionProps = {
+  title: string; count: number; tint: string; cost: BasketPrice | undefined; place: string | null; split: boolean; onCost?: () => void;
+  action?: ReactNode; children: ReactNode;
+};
+
+function Section({ title, count, tint, cost, place, split, onCost, action, children }: SectionProps) {
+  const total = cost?.total ?? null;
+  const basis = [
+    // The name of a stop is already the title.
+    split ? '' : place === null ? `הכי זול: ${cost?.shop ? shopName(cost.shop) : ''}` : 'הערכה לפי מחירי הסופר',
+    cost?.uncounted ? `לא כולל ${countOf(cost.uncounted)} בלי מחיר` : '',
+  ].filter(Boolean).join('. ');
   return (
     <View>
       <View style={styles.heading}>
         <Txt accessibilityRole="header" style={[styles.headingText, styles.shrink]}>{title}</Txt>
         <Txt style={styles.count}>{count}</Txt>
-        {action}
+        {total !== null && (
+          <Pressable
+            accessibilityRole="button" accessibilityLabel={`${title}: בערך ${about(total)}. להשוואת מחירים`} disabled={!onCost} hitSlop={4}
+            onPress={onCost} style={({ pressed }) => [styles.cost, pressed && { opacity: 0.6 }]}
+          >
+            <Txt style={styles.costText}>{`בערך ${about(total)}`}</Txt>
+            <Icon name="forward" size={16} />
+          </Pressable>
+        )}
       </View>
+      {total !== null && basis !== '' && <Txt style={styles.basis}>{basis}</Txt>}
+      {action}
       <View style={[styles.card, { borderStartColor: tint }]}>{children}</View>
     </View>
   );
@@ -307,6 +355,15 @@ const styles = StyleSheet.create({
   headingText: { fontFamily: font.title, fontSize: 21, lineHeight: 28 },
   shrink: { flexShrink: 1 },
   count: { fontFamily: font.label, color: color.muted },
+  cost: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 40, marginStart: 'auto' },
+  costText: { fontFamily: font.label, fontSize: 18, color: color.violet },
+  basis: { fontSize: 15, lineHeight: 20, color: color.muted, paddingBottom: 8 },
+  planned: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: color.violetPale },
+  sum: { flexGrow: 1, flexShrink: 1, minWidth: 150 },
+  sumTitle: { fontSize: 15, lineHeight: 20 },
+  sumTotal: { fontFamily: font.title, fontSize: 26, lineHeight: 34, color: color.violet },
+  sumNote: { fontSize: 14, lineHeight: 19, color: color.muted },
+  wide: { flex: 1 },
   card: { backgroundColor: color.card, borderStartWidth: 7, borderRadius: 14, paddingVertical: 4 },
   clear: { minHeight: 40, marginStart: 'auto', paddingHorizontal: 8 },
   undo: {

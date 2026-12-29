@@ -87,7 +87,7 @@ async function household() {
 describe('from the list to the answer', () => {
   test('the totals are the ones worked out by hand', async () => {
     const { lines, prices, id } = await household();
-    const { best, split, soldNowhere, old, compared, cheapest } = answerFor(lines, prices, settingsOf(NOTHING_SET));
+    const { best, split, soldNowhere, old, compared, options } = answerFor(lines, prices, settingsOf(NOTHING_SET));
 
     // Two of the second milk for 10, tomatoes 1.5 × 6 = 9, rice 9, coffee 30, oil 40, shampoo 10.
     assert.equal(best!.shop.id, 'shufersal:1');
@@ -103,7 +103,7 @@ describe('from the list to the answer', () => {
     assert.deepEqual([split!.split.main.finalTotal, split!.split.second.finalTotal, split!.split.saving], [59_00, 22_50, 26_50]);
 
     // The other branch: 12.40 + 12 + 8.50 + 35 + 14 + 50 + 5 = 136.90. Its cocoa counts against the first one: 108 + 5.
-    assert.deepEqual(cheapest.map(({ shop, row }) => [shop.id, row.finalTotal, row.comparedTotal]),
+    assert.deepEqual(options.map(({ shop, row }) => [shop.id, row.finalTotal, row.comparedTotal]),
       [['shufersal:1', 108_00, 113_00], ['keshet:2', 136_90, 136_90]]);
     assert.deepEqual(soldNowhere, [id('טחינה')]);
     assert.deepEqual(lines.unmatched, [id('סבון')]);

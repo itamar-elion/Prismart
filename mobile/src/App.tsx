@@ -157,7 +157,8 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
   const [menu, setMenu] = useState(false);
   const [screen, setScreen] = useState<Screen>('list');
   const [open, setOpen] = useState(false);
-  const [where, setWhere] = useState(false);
+  /** Which basket is being compared: its key, or true for choosing one. */
+  const [where, setWhere] = useState<string | boolean>(false);
   // Every price in the app takes in what the household's receipts taught.
   const ask = useMemo<Ask>(() => {
     const fromFiles = askPrices(supabase);
@@ -174,7 +175,7 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
         : where && list && settings && products
           ? (
             <WhereScreen
-              list={list} settings={settings} products={products} ask={ask} onClose={() => setWhere(false)}
+              start={where === true ? null : where} list={list} settings={settings} products={products} ask={ask} onClose={() => setWhere(false)}
               going={() => (trips && openTrip(trips.get().state)?.shop) ?? null}
               onShop={trips && ((shop) => {
                 trips.change((now) => goTo(now, Crypto.randomUUID(), shop, Date.now()));
@@ -189,7 +190,7 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
               home={(
                 <ListScreen
                   list={list} products={products} history={history} nearby={nearby} settings={settings}
-                  onTick={onTick} onSettings={() => setOpen(true)} onMenu={() => setMenu(true)} onWhere={() => setWhere(true)}
+                  onTick={onTick} onSettings={() => setOpen(true)} onMenu={() => setMenu(true)} onWhere={(key) => setWhere(key ?? true)} ask={ask}
                 />
               )}
             />
