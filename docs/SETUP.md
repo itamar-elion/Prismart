@@ -39,7 +39,10 @@ Expo's free plan has a limited number of builds, so nothing is built by itself.
 - **TestFlight:** at expo.dev, Workflows, Run workflow, `testflight.yml`, on the branch to build. Only when the owner asks
   for one. The signing and the App Store Connect API key are saved at Expo, and the app's number is in `mobile/eas.json`,
   so nobody has to sign in. From a computer, in `mobile`, the same is
-  `npx eas-cli@latest build --platform ios --profile production --auto-submit`.
+  `npx eas-cli@latest build --platform ios --profile production --auto-submit`, which builds the copy on that computer. To
+  run the workflow from there, `git fetch` first and give `workflow:run --ref` the full number of the commit: a branch's
+  name means the computer's own copy of it. Check the commit the run shows before leaving it. A build that was made but
+  not sent goes out with `npx eas-cli@latest submit --platform ios --profile production --id <build>`, without another build.
 - **A fix without a build:** `npx eas-cli@latest update --channel production --environment production` reaches the phones that
   have the TestFlight version. Only for changes in the code: after a package with native parts was added, an update would
   break the installed app, and a new build is needed.
