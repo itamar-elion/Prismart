@@ -52,6 +52,7 @@ test('a club promotion counts only for who has the club, and only when the club 
 test('a promotion for either of two clubs is read as both, and a longer list of conditions as none', () => {
   assert.deepEqual(clubsIn('carrefour', ['(2=מועדון קרפור אשראי|2=מועדון אפליקציה)']), ['carrefour-card', 'carrefour-app']);
   assert.deepEqual(clubsIn('carrefour', ['2=מועדון קרפור אשראי']), ['carrefour-card']);
+  assert.deepEqual(clubsIn('superpharm', ['2=לייף סטייל']), ['superpharm-lifestyle']);
   assert.deepEqual(clubsIn('shufersal', ['2=מועדון קרפור אשראי']), []);
   assert.deepEqual(clubsIn('shufersal', ['1 - מועדון לקוחות & 2 - מועדון אשראי של הקמעונאי']), []);
 });

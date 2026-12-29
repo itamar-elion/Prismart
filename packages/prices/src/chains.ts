@@ -3,6 +3,7 @@
 export type Chain = { key: string; name: string } & (
   | { portal: 'shufersal' }
   | { portal: 'carrefour' }
+  | { portal: 'superpharm' }
   | { portal: 'published'; user: string }
   | { portal: 'bina'; prefix: string; chainId: string }
 );
@@ -10,6 +11,7 @@ export type Chain = { key: string; name: string } & (
 export const CHAINS: Chain[] = [
   { key: 'shufersal', name: 'שופרסל', portal: 'shufersal' },
   { key: 'carrefour', name: 'קרפור', portal: 'carrefour' },
+  { key: 'superpharm', name: 'סופר-פארם', portal: 'superpharm' },
   { key: 'ramilevy', name: 'רמי לוי', portal: 'published', user: 'RamiLevi' },
   { key: 'osherad', name: 'אושר עד', portal: 'published', user: 'osherad' },
   { key: 'yohananof', name: 'יוחננוף', portal: 'published', user: 'yohananof' },

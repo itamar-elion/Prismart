@@ -145,7 +145,7 @@ export function parsePromos(xml: string): Promo[] {
     if (times === null) continue;
 
     const clubs = texts(block, 'clubid').filter(Boolean);
-    const everyone = clubs.length > 0 && clubs.every((club) => /^0(\s*-\s*כלל הלקוחות)?$/.test(club));
+    const everyone = clubs.length > 0 && clubs.every((club) => /^0(\s*-\s*כלל הלקוחות|=אין)?$/.test(club));
     const amounts = [...texts(block, 'minpurchaseamount'), ...texts(block, 'minpurchaseamnt')].map((t) => toNumber(t) ?? 0);
     const id = own.promotionid || `${own.promotiondescription}|${ends}`;
     out.set(id, {

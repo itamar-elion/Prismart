@@ -8,6 +8,7 @@ const KNOWN: (Club & { written: string })[] = [
   { id: 'shufersal-card', chain: 'shufersal', name: 'כרטיס אשראי של שופרסל', written: '2 - מועדון אשראי של הקמעונאי' },
   { id: 'carrefour-card', chain: 'carrefour', name: 'כרטיס אשראי של קרפור', written: '2=מועדון קרפור אשראי' },
   { id: 'carrefour-app', chain: 'carrefour', name: 'מועדון האפליקציה של קרפור', written: '2=מועדון אפליקציה' },
+  { id: 'superpharm-lifestyle', chain: 'superpharm', name: 'מועדון לייף סטייל של סופר-פארם', written: '2=לייף סטייל' },
 ];
 
 export const CLUBS: readonly Club[] = KNOWN;

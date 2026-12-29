@@ -67,3 +67,9 @@ test('flat offers', () => {
   assert.deepEqual(flat('9', '3.00', '', '10000')?.offer, { kind: 'more', qty: 2, get: 1, percent: 100 });
   assert.equal(flat('1', '2.00', '14.90')?.ends, '2026-12-31T23:59');
 });
+
+test('superpharm writes that a promotion is for everyone in its own way', () => {
+  const group = item('7290122161410', '3', '1.00', '79.90');
+  assert.deepEqual(grouped([group], { club: '0=אין' })!.clubs, []);
+  assert.deepEqual(grouped([group], { club: '2=לייף סטייל' })!.clubs, ['2=לייף סטייל']);
+});
