@@ -3,7 +3,7 @@
 // For each product: the days between purchases, for the amount bought, give a usual gap and how much it varies. A
 // product is worth asking about when its usual gap has about passed and it would normally be bought in the next days.
 
-import { itemKey } from '@prismart/match';
+import { amountOf, comparableAmount, itemKey } from '@prismart/match';
 
 export type Purchase = { id: string; name: string; quantity: number; category: string; at: number };
 export type Dismissal = { id: string; name: string; at: number };
@@ -50,6 +50,15 @@ export function sameItem(name: string): string {
   const key = itemKeys.get(name) ?? itemKey(name);
   itemKeys.set(name, key);
   return key;
+}
+
+/** Whether it was bought by weight, remembered like the keys. */
+const weighed = new Map<string, boolean>();
+function isWeighed({ name, quantity }: Purchase): boolean {
+  const key = `${quantity} ${name}`;
+  const known = weighed.get(key) ?? amountOf({ name, quantity }).unit === 'kilo';
+  weighed.set(key, known);
+  return known;
 }
 
 function median(values: number[]): number {
@@ -150,8 +159,11 @@ export function suggest({ purchases, dismissals = [], open = [], now, group = sa
   for (const [key, bought] of products) {
     const trips: { at: number; quantity: number }[] = [];
     let start = -Infinity;
-    for (const { at, quantity } of bought) {
-      const amount = Math.max(quantity, 0.01);
+    // What was once counted and once weighed is all counted by the piece, so that a kilogram and eight tomatoes are one habit.
+    const isMixed = bought.some(isWeighed);
+    for (const one of bought) {
+      const { at } = one;
+      const amount = Math.max(isMixed ? comparableAmount(one) : one.quantity, 0.01);
       if (at - start < SAME_TRIP) trips.at(-1)!.quantity += amount;
       else {
         trips.push({ at: clock(at), quantity: amount });
@@ -174,7 +186,7 @@ export function suggest({ purchases, dismissals = [], open = [], now, group = sa
     const latest = bought.at(-1)!;
     found.push({
       key, name: latest.name, category: latest.category, sure,
-      quantity: usualQuantity(trips.slice(-5).map((trip) => trip.quantity)),
+      quantity: isMixed ? latest.quantity : usualQuantity(trips.slice(-5).map((trip) => trip.quantity)),
       out: now - passed + usual.gap,
     });
   }

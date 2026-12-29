@@ -2,7 +2,7 @@
 // the prices in the chains' files.
 import { toAgorot } from '@prismart/basket';
 import type { Agorot } from '@prismart/basket';
-import { findMatch } from '@prismart/match';
+import { amountOf, findMatch } from '@prismart/match';
 import type { Match } from '@prismart/match';
 import { isBarcode } from '@prismart/prices/barcode';
 import { guessCategory } from '../list/categories.ts';
@@ -78,7 +78,9 @@ function paidLine(line: TripLine, read: ReadLine[], matches: Match[]): TripLine 
   }
   const same = read.every(({ weighed }) => weighed === line.expected!.byWeight) && amount > 0;
   const expected = same ? scaled(line.expected, line.expected.byWeight ? Math.round(amount * 1000) : amount) : line.expected;
-  const checked = { ...paid, expected, quantity: same ? usable(amount) : line.quantity };
+  // What was counted at home stays counted: `expected` has the weight.
+  const isCounted = line.expected.byWeight && amountOf(line).unit !== 'count';
+  const checked = { ...paid, expected, quantity: same && !isCounted ? usable(amount) : line.quantity };
   const isOther = barcode !== null && line.code !== null && barcode !== line.code;
   if (Math.abs(price - expected.price) <= IGNORED) return isOther ? { ...checked, code: barcode } : checked;
   if (!isOther) return { ...checked, gap: reason(price, expected, barcode !== null) };

@@ -1,12 +1,16 @@
+import { amountOf, withAmount } from '@prismart/match';
+import type { Amount } from '@prismart/match';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { itemText, shownItem, written } from '../list/amounts.ts';
 import { CATEGORIES, category, guessCategory, sameName } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
 import { splitItems, splitQuantity } from '../list/quantity.ts';
 import { usual } from '../list/usual.ts';
 import type { Usual } from '../list/usual.ts';
 import type { Purchase } from '../runout/suggest.ts';
-import { Chip, Field, Icon, Stepper, Txt } from './basics.tsx';
+import { AmountPicker } from './AmountPicker.tsx';
+import { Chip, Field, Icon, Txt } from './basics.tsx';
 import type { FieldRef } from './basics.tsx';
 import { color } from './theme.ts';
 
@@ -26,8 +30,8 @@ type Props = {
 export function Composer({ known, purchases, onAdd, onWriting }: Props) {
   const input = useRef<FieldRef>(null);
   const [text, setText] = useState('');
-  /** null: as written in the text, or one. */
-  const [picked, setPicked] = useState<number | null>(null);
+  /** null: as written in the text, or the usual. */
+  const [picked, setPicked] = useState<Pick<Amount, 'unit' | 'value'> | null>(null);
   const [added, setAdded] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -49,18 +53,21 @@ export function Composer({ known, purchases, onAdd, onWriting }: Props) {
 
   const parts = splitItems(text);
   const several = parts.length > 1;
-  const written = splitQuantity(parts[0] ?? '');
-  const { name } = written;
-  const quantity = picked ?? written.quantity ?? 1;
+  const first = written(parts[0] ?? '', purchases);
+  const { title } = amountOf(first);
+  // While the name is still being written, the unit that was picked may stop fitting it.
+  const item = picked && amountOf(first).units.includes(picked.unit) ? withAmount(title, picked) : first;
+  const { name } = item;
+  const { note } = shownItem(item);
   const typing = parts.length > 0;
   const key = chosen ?? guessCategory(name, known);
   const offered = useMemo(
-    () => (several || !(typing || focused) ? [] : usual(purchases, known, name)), [purchases, known, name, several, typing, focused],
+    () => (several || !(typing || focused) ? [] : usual(purchases, known, title)), [purchases, known, title, several, typing, focused],
   );
 
   function put(items: Pick<Item, 'name' | 'quantity' | 'category'>[]) {
     const fresh = items.filter((item, i) => items.findIndex((other) => sameName(other.name, item.name)) === i);
-    const done = fresh.filter(onAdd).map(({ name, quantity }) => (quantity === 1 ? name : `${name} ×${quantity}`));
+    const done = fresh.filter(onAdd).map((item) => itemText(item));
     if (done.length) {
       const said = `${done.length === 1 ? 'נוסף' : 'נוספו'}: ${done.join(', ')}`;
       setAdded(said);
@@ -73,13 +80,19 @@ export function Composer({ known, purchases, onAdd, onWriting }: Props) {
   }
   function add() {
     if (!typing) return input.current?.focus();
-    if (!several) return put([{ name, quantity, category: key }]);
+    if (!several) return put([{ ...item, category: key }]);
     put(parts.map((part) => {
-      const one = splitQuantity(part);
-      return { name: one.name, quantity: one.quantity ?? 1, category: guessCategory(one.name, known) };
+      const one = written(part, purchases);
+      return { ...one, category: guessCategory(one.name, known) };
     }));
   }
-  const again = (item: Usual) => put([{ ...item, quantity }]);
+  /** As it was bought last, unless another amount was written or picked. */
+  const again = (item: Usual) => {
+    const own = amountOf({ name: item.name, quantity: 1 });
+    const said = picked ?? (splitQuantity(parts[0] ?? '').quantity !== null ? amountOf(first) : null);
+    const same = said && own.units.includes(said.unit) ? withAmount(own.title, said) : { name: item.name, quantity: said?.unit === 'count' ? said.value : 1 };
+    put([{ ...same, category: item.category }]);
+  };
 
   return (
     <View style={styles.composer}>
@@ -99,7 +112,7 @@ export function Composer({ known, purchases, onAdd, onWriting }: Props) {
       {offered.length > 0 && (
         <View style={styles.usual}>
           {offered.map((item) => (
-            <Chip key={item.name} label={item.name} accessibilityLabel={`להוסיף שוב: ${item.name}`} onPress={() => again(item)} />
+            <Chip key={item.name} label={itemText({ name: item.name, quantity: 1 })} accessibilityLabel={`להוסיף שוב: ${item.name}`} onPress={() => again(item)} />
           ))}
         </View>
       )}
@@ -109,9 +122,10 @@ export function Composer({ known, purchases, onAdd, onWriting }: Props) {
         </View>
       )}
       {typing && !several && (
-        <View style={styles.details}>
+        <View style={[styles.details, styles.wrap]}>
           <Chip label={category(key).name} selected={choosing} onPress={() => setChoosing(!choosing)} />
-          <Stepper value={quantity} onChange={setPicked} />
+          <AmountPicker amount={amountOf(item)} onChange={setPicked} />
+          {note !== '' && <Txt style={styles.note}>{note}</Txt>}
         </View>
       )}
       {/* Items are sorted by category, so a new one may land out of sight. This also keeps the page from jumping. */}
@@ -152,6 +166,8 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   details: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
+  wrap: { flexWrap: 'wrap', gap: 8 },
+  note: { width: '100%', fontSize: 15, lineHeight: 20, color: color.muted },
   usual: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   added: { flex: 1, color: color.muted, fontSize: 16 },
   chips: { gap: 8, paddingVertical: 2 },

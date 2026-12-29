@@ -1,4 +1,5 @@
 import { cleanName, isEveryday, isOtherThing, kindWords, makerOf } from './kinds.ts';
+import { looseOf } from './loose.ts';
 import { readName } from './names.ts';
 import { comparable, showSize, sizeOf } from './size.ts';
 import type { Size } from './size.ts';
@@ -28,7 +29,7 @@ export type Options = {
 const spread = (found: Found) => Math.log2(1 + found.branches);
 
 /** How unlike the plain, everyday product it is. Zero is the thing itself. */
-function judge(found: Found, wanted: string[], size: Size | null, loose: boolean): Judged {
+function judge(found: Found, wanted: string[], size: Size | null, loose: boolean, boxed: boolean): Judged {
   const terms = termsOf(wanted).map((ways) => ways.map((way) => usualWords(way).join(' ')));
   const words = kindWords(found, wanted);
   const name = ` ${words.join(' ')} `;
@@ -41,7 +42,9 @@ function judge(found: Found, wanted: string[], size: Size | null, loose: boolean
   if (!starts) score += 4;
   if (!has.every(Boolean)) score += 3;
   if (size && !comparable(size, own)) score += 5;
-  if (loose && found.barcode) score += found.chains >= 3 ? 1.5 : 2.5;
+  // What people buy in a box is offered in a box first, and by weight where there is none.
+  if (boxed) score += found.weighted ? 2.5 : 0;
+  else if (loose && found.barcode) score += found.chains >= 3 ? 1.5 : 2.5;
   // Juice, or dish soap that smells of lemon.
   if (loose && own?.of === 'ml') score += 5;
   return { found, words, size: own, score: score - 0.35 * spread(found), exact: has.every(Boolean) && starts };
@@ -96,7 +99,8 @@ export function optionsFor(name: string, category: string, found: Found[]): Opti
   const { words, size } = readName(name);
   if (!words.length) return { options: [], anyBrand: null };
   const loose = LOOSE.has(category);
-  const all = found.map((product) => judge(product, words, size?.of === 'g' && product.weighted ? null : size, loose));
+  const kind = looseOf(words);
+  const all = found.map((product) => judge(product, words, size?.of === 'g' && (product.weighted || kind) ? null : size, loose, kind?.unit === 'box'));
 
   // The chains name the same tomato differently, so what is sold loose is joined by what it is.
   const kinds: Judged[][] = [];

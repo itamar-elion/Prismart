@@ -1,4 +1,5 @@
 import type { Match } from './types.ts';
+import { looseOf, withoutBox } from './loose.ts';
 import type { Size } from './size.ts';
 import { isUnit, sizeIn } from './size.ts';
 import { plain, usualWords } from './words.ts';
@@ -64,7 +65,7 @@ export function readName(name: string): Name {
   if (packs) words = words.slice(words[1] === 'של' && words.length > 2 ? 2 : 1);
   // Taking out the amount can leave "של": "קילו של עגבניות".
   if (words[0] === 'של' && words.length > 1) words = words.slice(1);
-  return { words, count, size, packs };
+  return { words: withoutBox(words), count, size, packs };
 }
 
 /**
@@ -77,7 +78,11 @@ const asWritten = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase
 /** Whether there is a word in it to look for among the products. */
 export const isSearchable = (name: string): boolean => !OTHER_SIGNS.test(name) && /[a-zא-ת]/.test(plain(name));
 
-const keyOf = (words: string[], size: Size | null) => [...words, ...(size ? [`${size.amount}${size.of}`] : [])].join(' ');
+/** Of fruit and vegetables a weight is only how much to buy this time, also when they come in a bag. */
+const keyOf = (words: string[], said: Size | null) => {
+  const size = said?.of === 'g' && looseOf(words) ? null : said;
+  return [...words, ...(size ? [`${size.amount}${size.of}`] : [])].join(' ');
+};
 
 /** Two names with the same key are the same shopping. A size stays in it: a litre and a half is another bottle. */
 export function itemKey(name: string): string {

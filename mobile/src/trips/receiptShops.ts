@@ -35,7 +35,9 @@ export function withReceiptShops(prices: Prices, trips: Trip[], now: number): Pr
   for (const { shop, finishedAt, lines } of [...trips].sort((a, b) => a.finishedAt - b.finishedAt)) {
     const name = plain(shop.name);
     if (shop.id !== null || published.has(name) || now - finishedAt > COUNTS_MS) continue;
-    for (const { code, price, priceFrom, quantity } of lines) {
+    for (const { code, price, priceFrom, quantity: listed, expected } of lines) {
+      // Five carrots on the list may be one bag.
+      const quantity = expected && !expected.byWeight ? expected.amount : listed;
       const place = code === null ? undefined : places.get(code);
       if (place === undefined || price === null || price <= 0 || priceFrom !== 'receipt') continue;
       if (!Number.isInteger(quantity) || quantity < 1) continue;

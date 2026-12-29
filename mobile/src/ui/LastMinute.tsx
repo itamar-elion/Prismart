@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { written } from '../list/amounts.ts';
 import { guessCategory } from '../list/categories.ts';
 import type { Item } from '../list/list.ts';
-import { splitItems, splitQuantity } from '../list/quantity.ts';
+import { splitItems } from '../list/quantity.ts';
 import { Field, Icon } from './basics.tsx';
 import { color } from './theme.ts';
 
@@ -13,8 +14,8 @@ type Props = Draft & { known: Item[]; onAdd: (item: Pick<Item, 'name' | 'quantit
 export function LastMinute({ known, text, onText, onAdd }: Props) {
   const add = () => {
     for (const part of splitItems(text)) {
-      const { name, quantity } = splitQuantity(part);
-      if (name.trim()) onAdd({ name: name.trim(), quantity: quantity ?? 1, category: guessCategory(name, known) });
+      const { name, quantity } = written(part);
+      if (name.trim()) onAdd({ name: name.trim(), quantity, category: guessCategory(name, known) });
     }
     onText('');
   };

@@ -48,6 +48,10 @@ Read the price and promotion files the chains must publish by law, every morning
   Levy and Osher Ad. What was wrong there is kept in `packages/match/tests/real-names.test.ts`. Known gaps: two chains cut
   every name at 20 letters, so a kind can be missing from it; close to half of the products name no maker; and prepared
   food sold by weight can come before the packed kind ("אפונה"). Not checked on this household's own list yet.
+- Fruit and vegetables are counted as people buy them, by the piece or the box, and become kilograms only for the price
+  (`packages/match/src/loose.ts` has the average weights). The unit is part of the name: "2 קילו עגבניות" is a weight and 4
+  of "עגבניות" are four, so the database and earlier versions of the app need no change. A product that was last bought by
+  weight is offered by weight again. The weights are estimates, and receipts don't correct them yet.
 
 ## 4. Where to shop
 

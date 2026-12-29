@@ -2,6 +2,7 @@ import type { Choice } from '@prismart/match';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { itemText } from '../list/amounts.ts';
 import type { Item, Snapshot } from '../list/list.ts';
 import type { Settings } from '../settings/settings.ts';
 import { exact, products } from '../shop/text.ts';
@@ -62,8 +63,8 @@ export function TripSummary({ trip, snapshot, settings, ask, change, onExtra, on
       <View style={styles.part}>
         <Txt accessibilityRole="header" style={styles.partTitle}>הרגע האחרון</Txt>
         <LastMinute {...draft} known={snapshot.items} onAdd={onExtra} />
-        {trip.lines.filter(({ id, tickedAt }) => tickedAt > trip.finishedAt! && !isExtra(trip, id)).map(({ id, name, quantity }) => (
-          <Txt key={id} style={styles.hint}>{`נוסף: ${name}${quantity === 1 ? '' : ` ×${quantity}`}`}</Txt>
+        {trip.lines.filter(({ id, tickedAt }) => tickedAt > trip.finishedAt! && !isExtra(trip, id)).map((line) => (
+          <Txt key={line.id} style={styles.hint}>{`נוסף: ${itemText(line)}`}</Txt>
         ))}
       </View>
 

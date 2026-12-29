@@ -1,4 +1,5 @@
 // The same product written by two phones, when one of them had no reception and could not see the other's.
+import { amountOf, comparableAmount } from '@prismart/match';
 import { sameItem } from '../runout/suggest.ts';
 import { editItem, removeItems, restoreItems } from './list.ts';
 import type { Item, ListState } from './list.ts';
@@ -16,19 +17,28 @@ export function doubled(items: Item[]): Item[] | null {
 }
 
 /** What is left after joining: the larger amount, because both most likely meant the same need. */
-export const joinedQuantity = (rows: Item[]): number => Math.max(...rows.map(({ quantity }) => quantity));
+export function larger(rows: Item[]): Pick<Item, 'name' | 'quantity'> {
+  // What somebody wrote comes before a usual amount that nobody did.
+  const said = rows.filter((row) => amountOf(row).said);
+  const from = said.length ? said : rows;
+  const { name, quantity } = from.reduce((most, row) => (comparableAmount(row) > comparableAmount(most) ? row : most));
+  // A plain number needs no other name, and the first row may be spelled as someone likes it.
+  return amountOf(rows[0]!).unit === 'count' ? { name: rows[0]!.name, quantity } : { name, quantity };
+}
+
+const isSame = (a: Pick<Item, 'name' | 'quantity'>, b: Pick<Item, 'name' | 'quantity'>) => a.name === b.name && a.quantity === b.quantity;
 
 /** Keeps the first row. If two phones do it at once, both keep the same one. */
 export function join(state: ListState, rows: Item[], now: number): ListState {
   const [kept, ...rest] = rows;
-  const quantity = joinedQuantity(rows);
+  const amount = larger(rows);
   const left = removeItems(state, rest, now);
-  return kept!.quantity === quantity ? left : editItem(left, kept!, now, { quantity });
+  return isSame(kept!, amount) ? left : editItem(left, kept!, now, amount);
 }
 
 export function unjoin(state: ListState, rows: Item[], now: number): ListState {
   const [kept, ...rest] = rows;
   const back = restoreItems(state, rest, now);
   // Later than the change that `join` made, even if the clock has not moved since.
-  return kept!.quantity === joinedQuantity(rows) ? back : editItem(back, kept!, now + 1, { quantity: kept!.quantity });
+  return isSame(kept!, larger(rows)) ? back : editItem(back, kept!, now + 1, { name: kept!.name, quantity: kept!.quantity });
 }

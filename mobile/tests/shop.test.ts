@@ -23,7 +23,7 @@ const PRICES: Prices = {
   promos: [{ id: 'p', description: 'מבצע', starts: null, ends: '2026-07-01T00:00', minBasket: 0, offer: { kind: 'percent', percent: 10 }, branches: ['a:2'], products: [0] }],
 };
 const lines = [{ id: 'milk', quantity: 1, barcodes: ['71'] }, { id: 'salt', quantity: 2, barcodes: ['72'] }];
-const list = { lines, fixedLines: [], unmatched: [], weightAssumed: [] };
+const list = { lines, fixedLines: [], unmatched: [], weightAssumed: [], estimated: [] };
 
 test('the same list is the same question, whatever its order', () => {
   const own = { id: 'x', quantity: 1, barcodes: ['5', '3'], chainCodes: { b: ['2'], a: ['9', '1'] } };

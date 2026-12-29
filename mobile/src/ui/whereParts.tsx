@@ -9,6 +9,9 @@ import { Button, Chip, Icon, Txt } from './basics.tsx';
 import type { Goods } from './Basket.tsx';
 import { color, font } from './theme.ts';
 
+/** Said wherever such a weight stands behind a price. */
+export const AVERAGE = 'את מה שסופרים ביחידות חישבנו לפי משקל ממוצע, אז המחיר בקופה יהיה קצת שונה.';
+
 export type Contents = { there: Goods[]; missing: Goods[] };
 
 export type OnHide = (place: { id: string; name: string }) => void;

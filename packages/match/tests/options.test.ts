@@ -103,15 +103,16 @@ describe('the list as a basket', () => {
   test('each item goes where it belongs', () => {
     assert.deepEqual(toLines([item('a', 'חלב', 2), item('b', 'לחם'), item('c', 'אורז'), item('d', 'חלב', 1, 'המעדנייה')], matches), {
       lines: [{ id: 'a', quantity: 2, barcodes: ['1', '2'], chainCodes: { a: ['9'] } }],
-      fixedLines: [{ id: 'd', shop: 'המעדנייה' }], unmatched: ['b', 'c'], weightAssumed: [],
+      fixedLines: [{ id: 'd', shop: 'המעדנייה' }], unmatched: ['b', 'c'], weightAssumed: [], estimated: [],
     });
   });
   test('amounts', () => {
-    const { lines, weightAssumed } = toLines(
+    const { lines, weightAssumed, estimated } = toLines(
       [item('a', 'חצי קילו עגבניות', 3), item('b', 'עגבניות', 2), item('c', '3 חלב'), item('d', 'ביצים', 12), item('e', 'ביצים', 30), item('f', 'ביצים', 2)], matches);
-    assert.deepEqual(lines.map(({ quantity }) => quantity), [1.5, 2, 3, 1, 3, 2]);
+    assert.deepEqual(lines.map(({ quantity }) => quantity), [1.5, 0.26, 3, 1, 3, 2]);
     assert.ok(lines[0]!.byWeight);
-    assert.deepEqual(weightAssumed, ['b']);
+    assert.deepEqual(weightAssumed, []);
+    assert.deepEqual(estimated, ['b'], 'two tomatoes, and not two kilograms');
   });
   test('what is counted by the piece and sold in packs', () => {
     const packs = (name: string, label: string, quantity = 1) =>

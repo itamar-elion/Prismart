@@ -55,7 +55,9 @@ test('another amount than the list said is not a gap in the price', () => {
   const two = after(line('חלב', expect(690, { amount: 2, regular: 1380, price: 1380 }), { quantity: 2 }), read(1, 6.9));
   assert.deepEqual([two.gap, two.quantity, two.expected!.price], [null, 1, 690]);
   const tomatoes = after(line('עגבניות', expect(800, { byWeight: true, amount: 1000 })), read(1, 6.76, { quantity: 0.845, weighed: true }));
-  assert.deepEqual([tomatoes.gap, tomatoes.quantity, tomatoes.expected!.amount], [null, 0.845, 845]);
+  assert.deepEqual([tomatoes.gap, tomatoes.quantity, tomatoes.expected!.amount], [null, 1, 845], 'the weight is in what was expected, and the list still counts');
+  const steak = after(line('אנטריקוט', expect(800, { byWeight: true, amount: 1000 })), read(1, 6.76, { quantity: 0.845, weighed: true }));
+  assert.equal(steak.quantity, 0.845);
 });
 
 test('reading again gives the same trip, and what was only on the receipt never returns to the list', () => {

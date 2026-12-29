@@ -1,3 +1,4 @@
+import { amountOf as readAmount } from '@prismart/match';
 import { useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -6,12 +7,13 @@ import { addMonths, byCategory, daysIn, month, monthOf, readBudget, sameTimeBefo
 import type { Month } from '../budget/budget.ts';
 import { advice } from '../budget/save.ts';
 import { useCheaperShop } from '../budget/useCheaperShop.ts';
+import { itemText, weightText } from '../list/amounts.ts';
 import { category } from '../list/categories.ts';
 import { choose, settingsOf } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
 import { about, exact, products } from '../shop/text.ts';
 import type { Ask } from '../shop/useAnswer.ts';
-import type { From, Trip } from '../trips/trips.ts';
+import type { From, Trip, TripLine } from '../trips/trips.ts';
 import type { TripsStore } from '../trips/useTrips.ts';
 import { Button, Field, Icon, Txt } from './basics.tsx';
 import { AddPaid, FixTrip } from './PaidForms.tsx';
@@ -255,6 +257,12 @@ function Source({ from }: { from: From }) {
 const priceText = (price: number | null, from: From) =>
   (price === null ? 'בלי מחיר' : from === 'receipt' ? exact(price) : `בערך ${about(price)}`);
 
+/** What a receipt weighed is said by its weight, and the rest as it stood on the list. */
+function lineText(line: TripLine): string {
+  const { expected, priceFrom } = line;
+  return priceFrom === 'receipt' && expected?.byWeight ? `${readAmount(line, { byWeight: true }).title}, ${weightText(expected.amount)}` : itemText(line);
+}
+
 function TripRow({ trip, change }: { trip: Trip; change: Props['change'] }) {
   const { finishedAt, shop, total, totalFrom, lines } = trip;
   const [open, setOpen] = useState(false);
@@ -275,10 +283,10 @@ function TripRow({ trip, change }: { trip: Trip; change: Props['change'] }) {
       {open && (
         <View style={styles.lines}>
           {lines.length === 0 && <Txt style={styles.hint}>אין פירוט של מוצרים.</Txt>}
-          {lines.map(({ id, name, quantity, price, priceFrom }) => (
-            <View key={id} style={styles.row}>
-              <Txt style={[styles.grow, styles.line]}>{quantity === 1 ? name : `${name} × ${quantity}`}</Txt>
-              <Txt style={[styles.line, priceFrom === 'estimate' && { color: color.muted }]}>{priceText(price, priceFrom)}</Txt>
+          {lines.map((line) => (
+            <View key={line.id} style={styles.row}>
+              <Txt style={[styles.grow, styles.line]}>{lineText(line)}</Txt>
+              <Txt style={[styles.line, line.priceFrom === 'estimate' && { color: color.muted }]}>{priceText(line.price, line.priceFrom)}</Txt>
             </View>
           ))}
           {change && <FixTrip key={total} trip={trip} change={change} />}

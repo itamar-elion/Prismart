@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { itemText, weightText } from '../list/amounts.ts';
 import type { Item } from '../list/list.ts';
 import { benefitText } from '../settings/benefits.ts';
 import type { OwnBenefit } from '../settings/settings.ts';
@@ -10,7 +11,7 @@ import { about, basis, exact, lacking, products as countOf, shopName } from '../
 import { Button, Txt } from './basics.tsx';
 import { Basket, Thing } from './Basket.tsx';
 import { color, font } from './theme.ts';
-import { BackTo, NotThere, shared, ShopHere } from './whereParts.tsx';
+import { AVERAGE, BackTo, NotThere, shared, ShopHere } from './whereParts.tsx';
 import type { Buying, Contents, OnHide } from './whereParts.tsx';
 
 type Props = Buying & {
@@ -20,17 +21,20 @@ type Props = Buying & {
   items: Map<string, Item>;
   /** Items that have no price here or anywhere. */
   unpriced: number;
+  /** Items whose weight is an average. */
+  estimated: ReadonlySet<string>;
   benefits: OwnBenefit[]; now: string; onBack: () => void; onHide: OnHide;
   /** null: nobody knows where it is. */
   onMap: (() => void) | null;
 };
 
 /** One branch: how full the basket is there, and what each item costs. */
-export function ShopDetail({ basket: { shop, total, missing, full, meters }, contents, inside, items, unpriced, benefits, now, going, onShop, onBack, onHide, onMap }: Props) {
+export function ShopDetail({ basket: { shop, total, missing, full, meters }, contents, inside, items, unpriced, estimated, benefits, now, going, onShop, onBack, onHide, onMap }: Props) {
   const insets = useSafeAreaInsets();
   const { basket, priced } = inside;
   const reasons = new Map(basket.missing.map(({ lineId, reason }) => [lineId, reason]));
   const goodsOf = (id: string) => items.get(id) ?? { name: '', category: 'other' };
+  const textOf = (id: string) => { const item = items.get(id); return item ? itemText(item) : ''; };
   const onCard = basket.receiptTotal !== basket.finalTotal;
   return (
     <View style={shared.screen}>
@@ -52,7 +56,7 @@ export function ShopDetail({ basket: { shop, total, missing, full, meters }, con
           {missing.map((id) => (
             <View key={id} style={[shared.row, shared.under]}>
               <Thing {...goodsOf(id)} faded />
-              <Txt style={shared.what}>{goodsOf(id).name}</Txt>
+              <Txt style={shared.what}>{textOf(id)}</Txt>
               <Txt style={[shared.label, { color: color.danger }]}>{reasons.get(id) === 'otherMeasure' ? 'במידה אחרת' : 'אין שם'}</Txt>
             </View>
           ))}
@@ -60,13 +64,14 @@ export function ShopDetail({ basket: { shop, total, missing, full, meters }, con
             <View key={id} style={[shared.row, shared.under]}>
               <Thing {...goodsOf(id)} />
               <View style={shared.what}>
-                <Txt>{goodsOf(id).name || product}</Txt>
-                <Txt style={styles.small}>{`${product}, ${byWeight ? `${amount / 1000} ק״ג` : `${amount} יח׳`}`}</Txt>
+                <Txt>{textOf(id) || product}</Txt>
+                <Txt style={styles.small}>{`${product}, ${byWeight ? `${estimated.has(id) ? 'בערך ' : ''}${weightText(amount)}` : `${amount} יח׳`}`}</Txt>
                 {promo !== null && <Txt style={styles.small}>{`במבצע במקום ${exact(regular)}${promo ? `: ${promo}` : ''}`}</Txt>}
               </View>
               <Txt style={shared.label}>{exact(price)}</Txt>
             </View>
           ))}
+          {priced.some(({ id, byWeight }) => byWeight && estimated.has(id)) && <Txt style={[shared.hint, styles.average]}>{AVERAGE}</Txt>}
           {basket.benefits.map(({ id, amount }) => {
             const benefit = benefits.find((one) => one.id === id);
             return benefit && (
@@ -106,6 +111,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: font.title, fontSize: 26, lineHeight: 34, marginTop: 8, textAlign: 'center' },
   total: { fontFamily: font.title, fontSize: 40, lineHeight: 50, color: color.violet },
   list: { gap: 0, paddingVertical: 4 },
+  average: { paddingVertical: 8 },
   small: { fontSize: 14, lineHeight: 19, color: color.muted },
   bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
 });

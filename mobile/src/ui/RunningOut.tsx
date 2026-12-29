@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import { itemText } from '../list/amounts.ts';
 import { addItem, removeItems, view } from '../list/list.ts';
 import type { Item } from '../list/list.ts';
 import type { ListStore } from '../list/store.ts';
@@ -39,7 +40,7 @@ export function RunningOut({ list, history, open, most, onBar }: Props) {
     const id = Crypto.randomUUID();
     list.change((state) => addItem(state, id, Date.now(), { name, quantity, category }));
     onBar({
-      text: `נוסף: ${name}`,
+      text: `נוסף: ${itemText({ name, quantity })}`,
       action: 'ביטול',
       run: () => list.change((state) => removeItems(state, view(state).items.filter((item) => item.id === id), Date.now())),
     });
@@ -56,7 +57,7 @@ export function RunningOut({ list, history, open, most, onBar }: Props) {
         <View key={one.key} style={styles.line}>
           <Txt numberOfLines={2} style={styles.text}>
             <Txt style={styles.quiet}>כנראה נגמר: </Txt>
-            {one.quantity === 1 ? one.name : `${one.name} ×${one.quantity}`}
+            {itemText(one)}
           </Txt>
           <Button label="עוד יש" tone="plain" accessibilityLabel={`עוד יש: ${one.name}`} textStyle={styles.no} style={styles.button} onPress={() => dismiss(one)} />
           <Button label="להוסיף" tone="plain" accessibilityLabel={`להוסיף לרשימה: ${one.name}`} style={styles.button} onPress={() => add(one)} />
