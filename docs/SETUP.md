@@ -25,8 +25,10 @@ In Expo Go, sign-in works only through `npx expo start --tunnel`: Supabase does 
 
 ## Reading receipts
 
-1. **[Claude Console](https://platform.claude.com):** buy credit under Billing, with auto-reload off, and create an API key.
-2. **Supabase, Edge Functions, Secrets:** add the key as `ANTHROPIC_API_KEY`, and put it nowhere else.
+1. **[Google AI Studio](https://aistudio.google.com/apikey):** create an API key. On the free plan Google may use what it is
+   sent, receipts included, to improve its products. With billing turned on for the key's project it doesn't, and each
+   receipt costs a little.
+2. **Supabase, Edge Functions, Secrets:** add the key as `GEMINI_API_KEY`.
 3. **Supabase:** run `20261224234000_receipts.sql`, after the migrations before it.
 4. **Supabase, Edge Functions:** deploy a function named `read-receipt` from `supabase/functions/read-receipt/index.ts`,
    and leave *Verify JWT* on. The app offers to photograph a receipt once the function has a key.
