@@ -9,7 +9,7 @@ import { addItem, EMPTY, setMatch, setPlace, view } from '../src/list/list.ts';
 import type { ListState, Snapshot } from '../src/list/list.ts';
 import { hidePlace, NOTHING_SET, putBenefit, setClub, setTrip, settingsOf } from '../src/settings/settings.ts';
 import type { Choice } from '../src/settings/settings.ts';
-import { answerFor, linesOf } from '../src/shop/answer.ts';
+import { answerFor, basketAt, divide, linesOf } from '../src/shop/answer.ts';
 import { wantedFor } from '../src/shop/prices.ts';
 import type { Prices } from '../src/shop/prices.ts';
 import { currentTrip } from '../src/shop/trip.ts';
@@ -89,20 +89,25 @@ describe('from the list to the answer', () => {
     const { lines, prices, id } = await household();
     const { best, split, soldNowhere, old, compared, options } = answerFor(lines, prices, settingsOf(NOTHING_SET));
 
-    // Two of the second milk for 10, tomatoes 1.5 × 6 = 9, rice 9, coffee 30, oil 40, shampoo 10.
-    assert.equal(best!.shop.id, 'shufersal:1');
-    assert.equal(best!.basket.finalTotal, 108_00);
-    assert.deepEqual(best!.priced.find((line) => line.id === id('חלב')),
+    // Only this one has the cocoa. 12.40 + 12 + 8.50 + 35 + 14 + 50 + 5 = 136.90.
+    assert.equal(best!.shop.id, 'keshet:2');
+    assert.equal(best!.basket.finalTotal, 136_90);
+    assert.deepEqual(best!.basket.missing.map((line) => line.lineId), [id('טחינה')]);
+
+    // The cheaper one: two of the second milk for 10, tomatoes 1.5 × 6 = 9, rice 9, coffee 30, oil 40, shampoo 10.
+    const cheaper = basketAt('shufersal:1', lines, prices, settingsOf(NOTHING_SET))!;
+    assert.equal(cheaper.basket.finalTotal, 108_00);
+    assert.deepEqual(cheaper.priced.find((line) => line.id === id('חלב')),
       { id: id('חלב'), product: `shufersal ${OTHER_MILK}`, byWeight: false, amount: 2, regular: 11_00, price: 10_00, promo: 'מבצע two' });
-    assert.equal(best!.priced.find((line) => line.id === id('עגבניות 1.5 קילו'))!.price, 9_00);
-    assert.deepEqual(best!.basket.missing.map((line) => line.lineId).sort(), [id('קקאו'), id('טחינה')].sort());
+    assert.equal(cheaper.priced.find((line) => line.id === id('עגבניות 1.5 קילו'))!.price, 9_00);
+    assert.deepEqual(cheaper.basket.missing.map((line) => line.lineId).sort(), [id('קקאו'), id('טחינה')].sort());
 
-    // Oil saves 26 and rice half a shekel. What stays: 10 + 9 + 30 + 10 = 59; what moves: 14 + 8.50 = 22.50.
-    assert.equal(split!.shop.id, 'keshet:2');
-    assert.deepEqual(split!.split.movedLineIds.sort(), [id('שמן'), id('אורז')].sort());
-    assert.deepEqual([split!.split.main.finalTotal, split!.split.second.finalTotal, split!.split.saving], [59_00, 22_50, 26_50]);
+    // What stays: rice 8.50 + oil 14 + cocoa 5 = 27.50; what moves: milk 10 + tomatoes 9 + coffee 30 + shampoo 10 = 59.
+    assert.equal(split!.shop.id, 'shufersal:1');
+    assert.deepEqual(split!.split.movedLineIds.sort(), ['חלב', 'עגבניות 1.5 קילו', 'קפה', 'שמפו'].map(id).sort());
+    assert.deepEqual([split!.split.main.finalTotal, split!.split.second.finalTotal, split!.split.saving], [27_50, 59_00, 50_40]);
 
-    // The other branch: 12.40 + 12 + 8.50 + 35 + 14 + 50 + 5 = 136.90. Its cocoa counts against the first one: 108 + 5.
+    // The cocoa counts against the one without it: 108 + 5.
     assert.deepEqual(options.map(({ shop, row }) => [shop.id, row.finalTotal, row.comparedTotal]),
       [['shufersal:1', 108_00, 113_00], ['keshet:2', 136_90, 136_90]]);
     assert.deepEqual(soldNowhere, [id('טחינה')]);
@@ -112,15 +117,18 @@ describe('from the list to the answer', () => {
   });
 
   test('the settings of the household change it', async () => {
-    const { lines, prices } = await household();
+    const { lines, prices, id } = await household();
+    const only = hidePlace(NOTHING_SET, { id: 'keshet', name: 'קשת טעמים' }, 1);
     // With the chain's card coffee is 1 and not 30.
-    const card = answerFor(lines, prices, settingsOf(setClub(NOTHING_SET, 'shufersal-card', true, 1)));
+    const card = answerFor(lines, prices, settingsOf(setClub(only, 'shufersal-card', true, 1)));
     assert.equal(card.best!.basket.finalTotal, 79_00);
 
-    // 10% off a purchase of 100 or more: 97.20 in one stop. After a split 59 is left, without the discount, and only 15.70 is saved.
-    const off = putBenefit(NOTHING_SET, { id: crypto.randomUUID(), chain: 'shufersal', off: { percent: 10 }, cap: null, min: 100, shownOn: 'receipt' }, 1);
-    const discounted = answerFor(lines, prices, settingsOf(off));
-    assert.deepEqual([discounted.best!.basket.finalTotal, discounted.split], [97_20, null]);
+    // 10% off a purchase of 100 or more: 97.20 in one stop.
+    const off = settingsOf(putBenefit(only, { id: crypto.randomUUID(), chain: 'shufersal', off: { percent: 10 }, cap: null, min: 100, shownOn: 'receipt' }, 1));
+    assert.equal(answerFor(lines, prices, off).best!.basket.finalTotal, 97_20);
+    // Without the oil and the rice 59 is left, with no discount, so moving them saves 97.20 - 59 - 22.50 and not 26.50.
+    const { split } = divide({ main: 'shufersal:1', second: 'keshet:2' }, [id('שמן'), id('אורז')], lines, prices, off)!;
+    assert.deepEqual([split.main.finalTotal, split.second.finalTotal, split.saving], [59_00, 22_50, 15_70]);
 
     const hidden = answerFor(lines, prices, settingsOf(hidePlace(NOTHING_SET, { id: 'shufersal', name: 'שופרסל' }, 1)));
     assert.deepEqual([hidden.best!.shop.id, hidden.best!.basket.finalTotal, hidden.split], ['keshet:2', 136_90, null]);
@@ -138,8 +146,8 @@ describe('from the list to the answer', () => {
     const theirs = await on.call<Snapshot>(guest, 'sync_list', home, []);
     assert.deepEqual(theirs.places, list.places);
     const shown = groups(theirs, currentTrip(settingsOf({ saved, queue: [] }).trip, theirs));
-    assert.deepEqual(shown.map(({ place, branch, items }) => [branch ?? place, items.length]), [['הראשון', 7], ['השני', 2], ['המאפייה', 1]]);
-    assert.deepEqual(shown[1]!.items.map((item) => item.id).sort(), [id('שמן'), id('אורז')].sort());
+    assert.deepEqual(shown.map(({ place, branch, items }) => [branch ?? place, items.length]), [['הראשון', 5], ['השני', 4], ['המאפייה', 1]]);
+    assert.deepEqual(shown[1]!.items.map((item) => item.id).sort(), ['חלב', 'עגבניות 1.5 קילו', 'קפה', 'שמפו'].map(id).sort());
 
     const undone = await on.call<Choice[]>(guest, 'sync_settings', home, setTrip({ saved, queue: [] }, null, Date.now()).queue);
     assert.equal(settingsOf({ saved: undone, queue: [] }).trip, null);

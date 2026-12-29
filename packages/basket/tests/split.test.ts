@@ -21,9 +21,9 @@ test('a branch does not win by lacking a product', () => {
   const advice = advise(two, [branch('a', [item(1, 10), item(2, 40)]), branch('b', [item(1, 9)]), branch('c', [item(1, 10), item(2, 45)])]);
   assert.equal(advice.single!.branchId, 'a');
   assert.deepEqual(advice.ranking, [
-    { branchId: 'a', finalTotal: 5000, comparedTotal: 5000, missing: 0 },
-    { branchId: 'b', finalTotal: 900, comparedTotal: 5400, missing: 1 },
-    { branchId: 'c', finalTotal: 5500, comparedTotal: 5500, missing: 0 },
+    { branchId: 'a', finalTotal: 5000, comparedTotal: 5000, missing: 0, missingLineIds: [] },
+    { branchId: 'b', finalTotal: 900, comparedTotal: 5400, missing: 1, missingLineIds: ['y'] },
+    { branchId: 'c', finalTotal: 5500, comparedTotal: 5500, missing: 0, missingLineIds: [] },
   ]);
 });
 

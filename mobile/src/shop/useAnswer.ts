@@ -4,8 +4,8 @@ import { AppState } from 'react-native';
 import type { Settings } from '../settings/settings.ts';
 import { timeout } from '../supabase.ts';
 import type { Supabase } from '../supabase.ts';
-import { answerFor, basketAt } from './answer.ts';
-import type { Answer } from './answer.ts';
+import { answerFor, basketAt, divide } from './answer.ts';
+import type { Answer, Divided } from './answer.ts';
 import { wantedFor } from './prices.ts';
 import type { Prices, Wanted } from './prices.ts';
 
@@ -26,6 +26,8 @@ export type Shown = {
   answer: Answer; lines: Lines; now: string;
   /** The same basket at any of the branches in `answer.options`. */
   at: (id: string) => Answer['best'];
+  /** The basket divided between two of them, with these items at the second. */
+  divide: (ids: { main: string; second: string }, moved: string[]) => Divided | null;
 };
 
 /** The prices of what is asked about, a `wantedFor` as text. They are fetched again when it changes or the app comes back. */
@@ -70,6 +72,7 @@ export function useAnswer(ask: Ask, lines: Lines, settings: Settings) {
       setShown({
         answer: answerFor(lines, prices.prices, settings), lines, now: prices.prices.now, input,
         at: (id) => basketAt(id, lines, prices.prices, settings),
+        divide: (ids, moved) => divide(ids, moved, lines, prices.prices, settings),
       });
     }, DRAW_MS);
     return () => clearTimeout(timer);
