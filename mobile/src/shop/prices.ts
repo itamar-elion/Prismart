@@ -16,6 +16,8 @@ export type Shop = {
   asOf: string;
   /** Up to two days old. Older prices are not sent, and the branch is not recommended. */
   fresh: boolean;
+  /** It publishes no prices: these are what the household paid there, and `asOf` is the oldest of them. */
+  fromReceipts?: true;
 };
 
 export type Prices = {
@@ -52,7 +54,7 @@ export function toOffers({ branches, products, promos, clubPromos = [] }: Prices
       const price = branch.prices[i];
       return price == null ? [] : [{ ...product, price, manufacturer: '', quantity: null, unit: '' }];
     });
-    offers.set(branch.id, { id: branch.id, chain: branch.chain, items, promos: [] });
+    offers.set(branch.id, { id: branch.id, chain: branch.chain, items, promos: [], ...(branch.fromReceipts && { partial: true }) });
   }
   const add = ({ branches: where, products: covered, ...rest }: Running, clubs: string[]) => {
     const promo: Promo = { ...rest, clubs, codes: covered.map((i) => products[i]!.code) };

@@ -17,6 +17,11 @@ ignores. Nothing is written to the database without `--save`. `npm run prices --
   which stands in for the list. Osher Ad's file has been up since Sunday 2026-12-27, but with nothing in it, so that
   chain is not read yet. `npm run prices:lists` looks for both once and keeps what it finds in `data/lists`, which goes
   before `known-branches.json`. `log.txt` there says when it looked and what it saw.
+- Super-Pharm's portal answers a computer in Israel (checked 2026-12-29 from the owner's), and sends one elsewhere a page
+  that checks for a browser. That is reported as a failure and not got around. Its files come in pages, the newest first.
+- Which chains must publish is on [the consumer authority's list](https://www.gov.il/he/pages/cpfta_prices_regulations).
+  On 2026-12-29 Max Stock, Zol Stock and Lior Adika were not on it. Their prices come only from receipts
+  (`docs/TASKS.md`, part 9).
 - Clubs and cards are kept with each promotion. Coupons, gifts of another product and deals by weight are left out.
 
 ## Every day, on a computer at home

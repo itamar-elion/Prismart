@@ -50,7 +50,7 @@ const LEARN_FROM = 5;
 /** Fewer categories than this say little about the way through the shop. */
 const LEAST = 3;
 
-const sameShop = (a: TripShop, b: TripShop) => (a.id !== null || b.id !== null ? a.id === b.id : a.name === b.name);
+export const sameShop = (a: TripShop, b: TripShop) => (a.id !== null || b.id !== null ? a.id === b.id : a.name === b.name);
 
 /**
  * The categories in the order this household walks through this shop, learned from the order things were ticked there.

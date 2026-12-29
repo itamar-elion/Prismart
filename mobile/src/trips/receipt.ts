@@ -70,10 +70,12 @@ function paidLine(line: TripLine, read: ReadLine[], matches: Match[]): TripLine 
   const [first] = read as [ReadLine];
   const barcode = read.every((one) => one.barcode === first.barcode) ? barcodeOf(first.barcode) : null;
   const paid: TripLine = { ...line, price, priceFrom: 'receipt', printed: first.name.trim().slice(0, 200) || null, gap: null };
-  if (!line.expected) return { ...paid, code: line.code ?? barcode };
-
   // The list may say two where the receipt says one. That is not a gap in the price.
   const amount = read.reduce((sum, { quantity }) => sum + quantity, 0);
+  if (!line.expected) {
+    const counted = amount > 0 && !read.some(({ weighed }) => weighed);
+    return { ...paid, code: line.code ?? barcode, quantity: counted ? usable(amount) : line.quantity };
+  }
   const same = read.every(({ weighed }) => weighed === line.expected!.byWeight) && amount > 0;
   const expected = same ? scaled(line.expected, line.expected.byWeight ? Math.round(amount * 1000) : amount) : line.expected;
   const checked = { ...paid, expected, quantity: same ? usable(amount) : line.quantity };

@@ -24,7 +24,8 @@ Built from `6d8d3d7` and sent to TestFlight on 2026-12-25, as 0.1.0 (2).
 
 Read the price and promotion files the chains must publish by law, every morning, for the branches in Jerusalem.
 
-- Four portals: Shufersal, publishedprices.co.il (Rami Levy, Osher Ad, Yohananof, Tiv Taam and more), Carrefour, Bina.
+- Five portals: Shufersal, publishedprices.co.il (Rami Levy, Osher Ad, Yohananof, Tiv Taam and more), Carrefour, Bina,
+  Super-Pharm.
 - One step per branch, so a failure repeats only that branch. Files can be missing at night, while they are replaced.
 - **Done when** every chosen branch has today's prices, and a sample matches the shelf.
 
@@ -70,7 +71,8 @@ Read the price and promotion files the chains must publish by law, every morning
 - How many times a promotion can be used ("up to 2 per customer") is read from the chains' files and kept to; products of
   one promotion share its limit. A promotion that runs only on some days, or whose limit can't be read, is left out.
 - Promotions of a club or a card count only for a household that said it has it. The ones we know are in
-  `mobile/src/shop/clubs.ts`: the credit cards of Shufersal and Carrefour, and Carrefour's app. All others are left out.
+  `mobile/src/shop/clubs.ts`: the credit cards of Shufersal and Carrefour, Carrefour's app, and Super-Pharm's LifeStyle. All
+  others are left out.
 - "32 נייר טואלט" is one pack of 32, for things that people count by the piece (`packages/match/src/lines.ts`).
 - Known gaps: what a monthly cap already gave is not known. Offers on products sold by weight are left out, so meat and
   produce can come out too high. Not compared with a receipt yet.
@@ -139,6 +141,9 @@ with Claude and matches it to the lines of the trip; `mobile/src/trips/receipt.t
   otherwise asked: another product, a promotion that was not given, a price that changed, or an amount that was misread.
 - What was paid counts at that branch as long as the chain's file still says what it said then, for up to 30 days. A
   promotion that was not given is not counted there again. Every price in the app goes through `correct`.
+- A shop that publishes no prices, such as a stock shop, is compared by what was paid there in the last 60 days
+  (`mobile/src/trips/receiptShops.ts`), and the answer says since when. Only products whose barcode was printed and that
+  are not sold by weight count. While something on the list has no price there, it is offered only as a second stop.
 - The app doesn't store the photos. Anthropic keeps what it is sent for 30 days.
 - Neither phone system reads Hebrew by itself, and that is why it is done by a service that costs money. A person can read
   15 receipts a day, and everybody together 60 (`count_receipt_read`).

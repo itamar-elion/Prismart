@@ -96,3 +96,46 @@ test('a list of branches with nothing in it counts as no list', async () => {
   const portal = openPortal(chain('osherad'), new Http(fakePublished('', true, true), none));
   await assert.rejects(portal.branches(), NoBranchesFile);
 });
+
+const SUPERPHARM = [
+  ['PriceFull1-000-007-20261229-0711.gz', 'PriceFull1-000-009-20261229-0710.gz'],
+  ['PriceFull1-000-008-20261229-0709.gz', 'PriceFull1-000-007-20261228-0711.gz'],
+];
+const superpharm = (asked: string[] = []) => new Http(async (url) => {
+  const { pathname, searchParams } = new URL(url);
+  if (pathname.startsWith('/Download/')) {
+    assert.equal(searchParams.get('bucketName'), 'b&c');
+    return new Response(pathname.includes('Stores') ? STORES : PRICES);
+  }
+  const page = Number(searchParams.get('page'));
+  asked.push(`${searchParams.get('Category-equals')} ${page}`);
+  const names = searchParams.get('Category-equals') === 'PriceFull' ? SUPERPHARM[Math.min(page, SUPERPHARM.length) - 1]! : ['Stores1-000-20261229-0700.gz'];
+  return new Response(`<table><tbody>${names.map((name) => `<tr><td><a href="/Download/${name}?bucketName=b%26c&amp;x=1">הורדה</a></td></tr>`).join('')}</tbody></table>`);
+}, none);
+
+test('superpharm: goes through the pages until every branch has its newest file', async () => {
+  const asked: string[] = [];
+  const files = await openPortal(chain('superpharm'), superpharm(asked)).files('PriceFull', ['7', '8']);
+  assert.deepEqual([...files].map(([id, f]) => [id, f.name]), [['7', SUPERPHARM[0]![0]], ['8', SUPERPHARM[1]![0]]]);
+  assert.deepEqual(asked, ['PriceFull 1', 'PriceFull 2']);
+});
+
+test('superpharm: stops at the last page, which the portal gives again and again', async () => {
+  const asked: string[] = [];
+  const files = await openPortal(chain('superpharm'), superpharm(asked)).files('PriceFull', ['7', '404']);
+  assert.deepEqual([...files.keys()], ['7']);
+  assert.deepEqual(asked, ['PriceFull 1', 'PriceFull 2', 'PriceFull 3']);
+});
+
+test('superpharm: reads a branch from its list to its prices', async () => {
+  const saved: string[] = [];
+  const result = await readChain(chain('superpharm'), {
+    portal: openPortal(chain('superpharm'), superpharm()), save: async (_, { branch, items }) => void saved.push(`${branch.storeId}:${items.length}`),
+  });
+  assert.deepEqual([result.failures, saved], [[], ['7:1', '8:1']]);
+});
+
+test('superpharm: a page that checks for a browser is reported, not taken for an empty list', async () => {
+  const portal = openPortal(chain('superpharm'), new Http(async () => new Response('<html><script></script></html>'), none));
+  await assert.rejects(portal.branches(), /without its table/);
+});

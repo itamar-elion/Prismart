@@ -25,6 +25,7 @@ import { ticksInTrip } from './trips/atHome.ts';
 import { PriceTrips } from './trips/PriceTrips.tsx';
 import { receiptReader } from './trips/reader.ts';
 import { correct } from './trips/receipt.ts';
+import { withReceiptShops } from './trips/receiptShops.ts';
 import { finishedTrips, goTo, openTrip } from './trips/trips.ts';
 import { useBranches } from './trips/useBranches.ts';
 import type { Branch } from './trips/useBranches.ts';
@@ -164,7 +165,9 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
     const fromFiles = askPrices(supabase);
     return async (wanted) => {
       const prices = await fromFiles(wanted);
-      return trips ? correct(prices, finishedTrips(trips.get().state), Date.now()) : prices;
+      if (!trips) return prices;
+      const finished = finishedTrips(trips.get().state);
+      return withReceiptShops(correct(prices, finished, Date.now()), finished, Date.now());
     };
   }, [supabase, trips]);
   const reader = useMemo(() => receiptReader(supabase), [supabase]);

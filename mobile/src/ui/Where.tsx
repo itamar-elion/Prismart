@@ -17,15 +17,20 @@ import type { Answer } from '../shop/answer.ts';
 import { basketLines, categoryBaskets, matchesOf, placeBaskets } from '../shop/baskets.ts';
 import type { BasketPrice, SubBasket } from '../shop/baskets.ts';
 import type { Shop } from '../shop/prices.ts';
-import { about, age, exact, inShop, products as countOf, shopName } from '../shop/text.ts';
+import { about, age, basis, exact, inShop, products as countOf, shopName } from '../shop/text.ts';
 import { useAnswer } from '../shop/useAnswer.ts';
 import type { Ask, Shown } from '../shop/useAnswer.ts';
 import { useBaskets, useGuesses } from '../shop/useBaskets.ts';
+import { sameShop } from '../trips/shopping.ts';
 import type { TripShop } from '../trips/trips.ts';
 import { AwayPlaces } from './AwayPlaces.tsx';
 import { Button, Chip, Icon, Txt } from './basics.tsx';
 import { ProductLine } from './ProductPicker.tsx';
 import { color, font, placeColor, SECOND } from './theme.ts';
+
+/** A shop that is known only from receipts has no branch that a trip could be priced by. */
+const tripShop = (shop: Shop): TripShop =>
+  (shop.fromReceipts ? { id: null, chain: null, name: shopName(shop) } : { id: shop.id, chain: shop.chain, name: shopName(shop) });
 
 /** How many old branches are named before the rest are only counted. */
 const MOST_NAMED = 4;
@@ -171,10 +176,10 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, list, settings, 
           <Txt style={styles.total}>{`בערך ${about(best.basket.finalTotal)}`}</Txt>
           <Uncounted count={shown.lines.unmatched.length + best.basket.missing.length} />
           <Txt style={styles.hint}>
-            {`${best.shop.address ? `${best.shop.address}. ` : ''}זו הערכה, לפי מחירים ${age(best.shop.asOf, shown.now)}.`}
+            {`${best.shop.address ? `${best.shop.address}. ` : ''}זו הערכה, לפי ${basis(best.shop, shown.now)}.`}
           </Txt>
           {onShop && (
-            <ShopHere key={best.shop.id} going={going} shop={{ id: best.shop.id, chain: best.shop.chain, name: shopName(best.shop) }} onShop={onShop} />
+            <ShopHere key={best.shop.id} going={going} shop={tripShop(best.shop)} onShop={onShop} />
           )}
           <NotThere key={best.shop.id} shop={best.shop} onHide={hide} />
         </View>
@@ -189,7 +194,7 @@ function BasketScreen({ basket, snapshot, guesses, own, onBack, list, settings, 
           <Txt>{names(split.split.movedLineIds)}</Txt>
           <View>
             <Txt style={styles.hint}>{`${shopName(best.shop)}: בערך ${about(split.split.main.finalTotal)}`}</Txt>
-            <Txt style={styles.hint}>{`${shopName(split.shop)}: בערך ${about(split.split.second.finalTotal)}, לפי מחירים ${age(split.shop.asOf, shown!.now)}`}</Txt>
+            <Txt style={styles.hint}>{`${shopName(split.shop)}: בערך ${about(split.split.second.finalTotal)}, לפי ${basis(split.shop, shown!.now)}`}</Txt>
           </View>
           <View style={styles.buttons}>
             <Button
@@ -246,7 +251,7 @@ function ShopHere({ going, shop, onShop }: { going: () => TripShop | null; shop:
   const [other, setOther] = useState<TripShop | null>(null);
   const press = () => {
     const now = going();
-    if (now && now.id !== shop.id) setOther(now);
+    if (now && !sameShop(now, shop)) setOther(now);
     else onShop(shop);
   };
   if (!other) return <Button label="לקנות כאן" style={styles.go} onPress={press} />;
@@ -268,7 +273,7 @@ function NotThere({ shop, onHide }: { shop: Shop; onHide: (place: { id: string; 
       {open && (
         <View style={styles.chips}>
           <Chip label="להסתיר את הסניף" onPress={() => onHide({ id: shop.id, name: shopName(shop) })} />
-          <Chip label={`להסתיר את כל ${shop.chainName}`} onPress={() => onHide({ id: shop.chain, name: shop.chainName })} />
+          {!shop.fromReceipts && <Chip label={`להסתיר את כל ${shop.chainName}`} onPress={() => onHide({ id: shop.chain, name: shop.chainName })} />}
         </View>
       )}
     </>
@@ -352,7 +357,7 @@ function Options({ shown: { answer: { options, compared }, now, at }, items, ben
             <Pressable accessibilityRole="button" aria-expanded={isOpen} onPress={() => setOpen(isOpen ? null : shop.id)} style={styles.optionHead}>
               <View style={styles.what}>
                 <Txt style={styles.label}>{shopName(shop)}</Txt>
-                <Txt style={styles.hint}>{[row.missing ? `בלי ${countOf(row.missing)} שאין שם` : '', `מחירים ${age(shop.asOf, now)}`].filter(Boolean).join('. ')}</Txt>
+                <Txt style={styles.hint}>{[row.missing ? `בלי ${countOf(row.missing)} שאין שם` : '', shop.fromReceipts ? `לפי ${basis(shop, now)}` : basis(shop, now)].filter(Boolean).join('. ')}</Txt>
               </View>
               <Txt style={styles.price}>{about(row.finalTotal)}</Txt>
               <Icon name={isOpen ? 'up' : 'down'} tint={color.muted} size={18} />
@@ -361,7 +366,7 @@ function Options({ shown: { answer: { options, compared }, now, at }, items, ben
               <>
                 {shop.address !== '' && <Txt style={styles.hint}>{shop.address}</Txt>}
                 <ByItem best={inside} items={items} benefits={benefits} />
-                {onShop && <ShopHere going={going} shop={{ id: shop.id, chain: shop.chain, name: shopName(shop) }} onShop={onShop} />}
+                {onShop && <ShopHere going={going} shop={tripShop(shop)} onShop={onShop} />}
                 <NotThere shop={shop} onHide={onHide} />
               </>
             )}

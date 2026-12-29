@@ -146,11 +146,38 @@ function bina(chain: Chain & { portal: 'bina' }, http: Http): Portal {
   };
 }
 
+/** Pages of 20 files, the newest first. Asking for a page after the last one gives the last one again. */
+function superpharm(chain: Chain, http: Http): Portal {
+  const base = 'https://prices.super-pharm.co.il';
+  const page = async (category: string, number: number) => {
+    const html = await (await http.get(`${base}/?${new URLSearchParams({ 'Category-equals': category, page: String(number) })}`)).text();
+    // Instead of the table, it can send a page that checks for a browser. That is not to be got around, only told.
+    if (!html.includes('<tbody')) throw new Error(`${chain.name}: the portal answered without its table of files`);
+    return [...html.matchAll(/href="(\/Download\/[^"]+)"/g)].map((m) => `${base}${m[1]!.replaceAll('&amp;', '&')}`);
+  };
+  const file = (url: string): RemoteFile => ({ name: fileName(url), read: () => http.bytes(url) });
+  return {
+    branches: async () => file(lastStores(await page('Stores', 1), fileName, chain)),
+    async files(kind, storeIds) {
+      const urls = new Map<string, string>();
+      for (let number = 1; ; number++) {
+        const before = urls.size;
+        for (const url of await page(kind, number)) if (starts(fileName(url), kind)) urls.set(fileName(url), url);
+        const names = newest(urls.keys());
+        if (urls.size === before || storeIds.every((id) => names.has(id))) {
+          return new Map(storeIds.filter((id) => names.has(id)).map((id) => [id, file(urls.get(names.get(id)!)!)]));
+        }
+      }
+    },
+  };
+}
+
 export function openPortal(chain: Chain, http = new Http()): Portal {
   switch (chain.portal) {
     case 'shufersal': return shufersal(chain, http);
     case 'published': return published(chain, http);
     case 'carrefour': return carrefour(chain, http);
+    case 'superpharm': return superpharm(chain, http);
     case 'bina': return bina(chain, http);
   }
 }
