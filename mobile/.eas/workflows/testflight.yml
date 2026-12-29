@@ -17,9 +17,10 @@ jobs:
     params:
       platform: ios
       profile: production
+  # Not the type `testflight`: on the free plan it refuses to send a build. `submit` is what `eas submit` runs too.
   testflight:
     name: Send to TestFlight
-    type: testflight
+    type: submit
     needs: [build]
     params:
       build_id: ${{ needs.build.outputs.build_id }}
