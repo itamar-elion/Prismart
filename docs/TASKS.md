@@ -60,11 +60,21 @@ Read the price and promotion files the chains must publish by law, every morning
   function `prices_for` sends the prices of the products on the list, and the phone does the calculation. Without prices
   there is no button.
 - The list shows what each basket should cost, and what all of them come to (`mobile/src/shop/baskets.ts`). A basket is what
-  is bought at one place, or one category of the supermarket. The comparison asks which basket first, and then shows
-  every branch for it, the cheapest first.
+  is bought at one place, or one category of the supermarket. The comparison asks which basket first.
+- The comparison shows every branch as a basket (`mobile/src/ui/Where.tsx`, `mobile/src/shop/compare.ts`). A basket is full
+  when the branch has everything that any branch sells. Full ones come first, however cheap the others are, and then those
+  with the least missing. The price on the list is of that first basket.
+- An offer to split appears when a second stop saves enough, or when the first shop lacks something another one has. In the
+  split, a tap on a price moves the item to that shop's basket and the totals are worked out again.
 - Regular shops such as a greengrocer publish no prices. Their basket is priced as in the supermarkets, by the likeliest
   product for each name, and the screen says so. In the supermarket nothing is guessed.
-- Branches have no coordinates, so nothing is said about distance. A household hides the chains and branches it never goes
+- The chains publish no coordinates. Those of the branches are in `mobile/src/shop/branchPoints.ts`, found by address in
+  OpenStreetMap (© OpenStreetMap contributors, ODbL). A branch whose address wasn't found is left out of the map and shows
+  no distance; nothing is guessed. A new branch needs a line there. Distances are in a straight line.
+- The phone's location is asked for only when someone sorts by distance, stays on the phone, and is not kept.
+- The map is Apple's on the iPhone. Google's needs a key, so Android and the web show the branches without streets.
+- Opening hours are not shown: no source we read has them.
+- A household hides the chains and branches it never goes
   to, from the answer itself.
 - An accepted split is a setting of the household (`trip`): the items of the second stop. The rules of where a category is
   bought don't change, and the split is over when none of those items is left to buy.

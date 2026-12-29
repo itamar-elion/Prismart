@@ -14,6 +14,9 @@ const NUMBERS = ['', '', 'שני', 'שלושה', 'ארבעה', 'חמישה', 'ש
 /** "מוצר אחד", "שישה מוצרים", "14 מוצרים". */
 export const products = (count: number): string => (count === 1 ? 'מוצר אחד' : `${NUMBERS[count] || count} מוצרים`);
 
+/** What a basket lacks, as a count. */
+export const lacking = (count: number): string => (count === 1 ? 'חסר מוצר אחד' : `חסרים ${products(count)}`);
+
 const letters = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, '');
 
 /** What people call the branch: the chain and the branch, without saying the chain twice. */

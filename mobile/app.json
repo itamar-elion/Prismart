@@ -29,6 +29,13 @@
         "photosPermission": "הגישה לתמונות משמשת לבחירת תמונה של קבלה.",
         "microphonePermission": false
       }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "המיקום משמש למיון החנויות לפי המרחק ממך ולהצגתך על המפה. הוא לא נשמר ולא נשלח.",
+        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysPermission": false,
+        "locationFullAccuracyPermission": false,
+        "motionUsagePermission": false
+      }],
       "expo-font",
       "expo-web-browser"
     ]

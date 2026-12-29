@@ -2,7 +2,7 @@ import { amountOf, buildBranch, Picked, priceLines, readShelves, type Branch, ty
 import { before, takesSeveral } from './deals.ts';
 import { bestSplit, type Found } from './split.ts';
 import { toAgorot, type Agorot } from './money.ts';
-import type { Advice, Basket, BranchOffer, Hint, Household, Line, RankedBranch, Request, Split } from './types.ts';
+import type { Advice, Basket, BranchOffer, Hint, Household, Line, OwnSplit, RankedBranch, Request, Split } from './types.ts';
 
 /** An extra unit is worth mentioning when it adds no more than this, and no more than a quarter of its price. */
 const HINT_MOST: Agorot = 100;
@@ -69,8 +69,23 @@ export function priceBasket(offer: BranchOffer, lines: Line[], household: Househ
   return toBasket(new Picked(branch, soldAt(branch)), lines, lines.map((_, i) => i));
 }
 
+/** What it costs to buy `moved` at the second branch and the rest at the main one. */
+export function priceSplit(offers: { main: BranchOffer; second: BranchOffer }, lines: Line[], moved: string[], household: Household, now: string): OwnSplit {
+  checkIds(lines.map((line) => line.id), 'lines');
+  const amounts = lines.map(amountOf);
+  const [main, second] = readShelves([offers.main, offers.second], lines, household, now).map((shelf) => buildBranch(shelf, amounts)) as [Branch, Branch];
+  const single = new Picked(main, soldAt(main));
+  const sold = new Set(soldAt(second));
+  const there = lines.flatMap(({ id }, line) => (moved.includes(id) && sold.has(line) ? [line] : []));
+  const split = toSplit(main, { branch: second, moved: there }, lines, single.final());
+  // What the main shop lacks would count against the split, although it is more shopping and not dearer shopping.
+  const both = there.filter((line) => single.has[line]);
+  const saving = both.length === there.length ? split.saving : toSplit(main, { branch: second, moved: both }, lines, single.final()).saving;
+  return { ...split, saving, single: toBasket(single, lines, lines.map((_, i) => i)) };
+}
+
 /** Where to buy the whole list, and whether a second trip is worth it. */
-export function whereToShop({ lines, fixedLines = [], branches, household, threshold, now }: Request): Advice {
+export function whereToShop({ lines, fixedLines = [], branches, household, threshold, preferWhole, now }: Request): Advice {
   checkIds([...lines, ...fixedLines].map((line) => line.id), 'lines');
   checkIds(branches.map((branch) => branch.id), 'branches');
   const amounts = lines.map(amountOf);
@@ -93,6 +108,7 @@ export function whereToShop({ lines, fixedLines = [], branches, household, thres
       finalTotal,
       comparedTotal: missing.reduce((sum, line) => sum + estimate[line]!, finalTotal),
       missing: missing.length,
+      missingLineIds: missing.map((line) => lines[line]!.id),
     };
     return { branch, picked, row };
   }).sort((a, b) => a.row.comparedTotal - b.row.comparedTotal || a.row.missing - b.row.missing || before(a.row.branchId, b.row.branchId));
@@ -102,7 +118,9 @@ export function whereToShop({ lines, fixedLines = [], branches, household, thres
   const whole = ranked.filter(({ row }) => !partial.has(row.branchId) || row.missing <= soldNowhere.length);
   const sells = ({ picked }: (typeof ranked)[number]) => picked.count > 0;
   // Only a branch that sells something can be the main shop.
-  const main = whole.find(sells) ?? ranked.find(sells);
+  const usable = whole.some(sells) ? whole.filter(sells) : ranked.filter(sells);
+  const fewest = Math.min(...usable.map(({ row }) => row.missing));
+  const main = usable.find(({ row }) => !preferWhole || row.missing === fewest);
   const advice: Advice = {
     single: main ? toBasket(main.picked, lines, everyLine) : null,
     split: null,
@@ -120,7 +138,7 @@ export function whereToShop({ lines, fixedLines = [], branches, household, thres
   return advice;
 }
 
-function toSplit(main: Branch, { branch, moved }: Found & { branch: Branch }, lines: Line[], unsplit: Agorot): Split {
+function toSplit(main: Branch, { branch, moved }: Pick<Found, 'moved'> & { branch: Branch }, lines: Line[], unsplit: Agorot): Split {
   const gone = new Set(moved);
   const here = new Picked(main, soldAt(main).filter((line) => !gone.has(line)));
   const usedNow = main.shelf.chain === branch.shelf.chain ? here.benefits() : undefined;

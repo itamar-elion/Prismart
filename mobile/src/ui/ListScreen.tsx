@@ -22,7 +22,7 @@ import { setTrip, settingsOf } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
 import { placeBaskets, placeKey, sumOf } from '../shop/baskets.ts';
 import type { BasketPrice } from '../shop/baskets.ts';
-import { about, products as countOf, shopName } from '../shop/text.ts';
+import { about, inShop, products as countOf, shopName } from '../shop/text.ts';
 import { currentTrip } from '../shop/trip.ts';
 import type { Ask } from '../shop/useAnswer.ts';
 import { useBaskets, useGuesses } from '../shop/useBaskets.ts';
@@ -310,7 +310,7 @@ function Section({ title, count, tint, cost, place, split, onCost, action, child
   const total = cost?.total ?? null;
   const basis = [
     // The name of a stop is already the title.
-    split ? '' : place === null ? `הכי זול: ${cost?.shop ? shopName(cost.shop) : ''}` : 'הערכה לפי מחירי הסופר',
+    split ? '' : place === null ? cost?.shop ? `המחיר ${inShop(shopName(cost.shop))}` : '' : 'הערכה לפי מחירי הסופר',
     cost?.uncounted ? `לא כולל ${countOf(cost.uncounted)} בלי מחיר` : '',
   ].filter(Boolean).join('. ');
   return (

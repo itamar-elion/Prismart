@@ -61,6 +61,12 @@ export type PricedLine = {
 /** `otherMeasure`: the branch has the product, but by weight where the list counts units, or the other way round. */
 export type MissingLine = { lineId: string; reason: 'notSold' | 'otherMeasure' };
 
+/** Lines divided between two branches by hand. */
+export type OwnSplit = Split & {
+  /** The whole basket at the main shop. `saving` is against it, for the lines it sells; what only the second sells is extra. */
+  single: Basket;
+};
+
 /** One more unit of a line would complete a promotion. `change` is to the final total; below zero, it gets cheaper. */
 export type Hint = { lineId: string; code: string; promoId: string; addUnits: 1; change: Agorot };
 
@@ -85,6 +91,8 @@ export type RankedBranch = {
   /** `finalTotal`, plus an estimate for every line the branch lacks. Branches are ordered by it. */
   comparedTotal: Agorot;
   missing: number;
+  /** The lines it lacks. */
+  missingLineIds: string[];
 };
 
 export type Split = {
@@ -103,6 +111,8 @@ export type Request = {
   household: Household;
   /** The least saving, in shekels, worth a second trip. */
   threshold: number;
+  /** The main shop is one with the fewest lines missing, however cheap the others are, and the cheapest of those. */
+  preferWhole?: boolean;
   /** Israel local time, `YYYY-MM-DDTHH:MM`. */
   now: string;
 };
