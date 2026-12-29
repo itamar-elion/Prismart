@@ -56,9 +56,14 @@ Read the price and promotion files the chains must publish by law, every morning
   never more than one extra stop.
 - **Done when** the estimate for a real trip is within a few percent of the receipt.
 
-- Built in `packages/basket` and shown in the app through the button "איפה לקנות" (`mobile/src/shop`). The database
+- Built in `packages/basket` and shown in the app through the button "השוואת מחירים" (`mobile/src/shop`). The database
   function `prices_for` sends the prices of the products on the list, and the phone does the calculation. Without prices
   there is no button.
+- The list shows what each basket should cost, and what all of them come to (`mobile/src/shop/baskets.ts`). A basket is what
+  is bought at one place, or one category of the supermarket. The comparison asks which basket first, and then shows
+  every branch for it, the cheapest first.
+- Regular shops such as a greengrocer publish no prices. Their basket is priced as in the supermarkets, by the likeliest
+  product for each name, and the screen says so. In the supermarket nothing is guessed.
 - Branches have no coordinates, so nothing is said about distance. A household hides the chains and branches it never goes
   to, from the answer itself.
 - An accepted split is a setting of the household (`trip`): the items of the second stop. The rules of where a category is

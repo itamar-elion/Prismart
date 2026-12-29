@@ -1,5 +1,5 @@
 // From the list, the prices and the settings to one answer. Pure: the same three always give the same answer.
-import { whereToShop } from '@prismart/basket';
+import { priceBasket, whereToShop } from '@prismart/basket';
 import type { Agorot, Basket, RankedBranch, Split } from '@prismart/basket';
 import { toLines } from '@prismart/match';
 import type { Lines } from '@prismart/match';
@@ -18,8 +18,8 @@ export type Answer = {
   best: { shop: Shop; basket: Basket; priced: Priced[] } | null;
   /** null when a second stop doesn't save enough. */
   split: { shop: Shop; split: Split } | null;
-  /** The three cheapest, the best one first. */
-  cheapest: { shop: Shop; row: RankedBranch }[];
+  /** Every branch that sells something on it, the best one first. */
+  options: { shop: Shop; row: RankedBranch }[];
   /** Items that no branch in use sells. */
   soldNowhere: string[];
   /** Branches left out because their prices are old. Those the household never goes to are not mentioned. */
@@ -53,9 +53,18 @@ export function answerFor({ lines, fixedLines }: Lines, prices: Prices, settings
   return {
     best: single && { shop: shops.get(single.branchId)!, basket: single, priced: pricedLines(single, prices) },
     split: split && { shop: shops.get(split.second.branchId)!, split },
-    cheapest: ranking.filter((row) => row.missing < lines.length).slice(0, 3).map((row) => ({ shop: shops.get(row.branchId)!, row })),
+    options: ranking.filter((row) => row.missing < lines.length).map((row) => ({ shop: shops.get(row.branchId)!, row })),
     soldNowhere,
     old: inUse.filter((shop) => !shop.fresh),
     compared: branches.length,
   };
+}
+
+/** The basket at one of the branches that were compared. null: its prices can't be used. */
+export function basketAt(id: string, { lines }: Lines, prices: Prices, settings: Settings): Answer['best'] {
+  const shop = prices.branches.find((one) => one.id === id);
+  const [offer] = toOffers(prices, (one) => one.id === id);
+  if (!shop || !offer) return null;
+  const basket = priceBasket(offer, lines, forBasket(settings).household, prices.now);
+  return { shop, basket, priced: pricedLines(basket, prices) };
 }
