@@ -1,4 +1,3 @@
-import { amountOf as readAmount } from '@prismart/match';
 import { useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -7,21 +6,19 @@ import { addMonths, byCategory, daysIn, month, monthOf, readBudget, sameTimeBefo
 import type { Month } from '../budget/budget.ts';
 import { advice } from '../budget/save.ts';
 import { useCheaperShop } from '../budget/useCheaperShop.ts';
-import { itemText, weightText } from '../list/amounts.ts';
 import { category } from '../list/categories.ts';
 import { choose, settingsOf } from '../settings/settings.ts';
 import type { SettingsStore } from '../settings/useSettings.ts';
-import { about, exact, products } from '../shop/text.ts';
+import { about, products } from '../shop/text.ts';
 import type { Ask } from '../shop/useAnswer.ts';
-import type { From, Trip, TripLine } from '../trips/trips.ts';
+import type { Trip } from '../trips/trips.ts';
 import type { TripsStore } from '../trips/useTrips.ts';
 import { Button, Field, Icon, Txt } from './basics.tsx';
 import { AddPaid, FixTrip } from './PaidForms.tsx';
 import { MonthBars } from './MonthBars.tsx';
+import { lineText, monthName, priceText, Source } from './paid.tsx';
 import { color, ESTIMATE, font } from './theme.ts';
 
-const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
-const monthName = (key: string) => MONTHS[Number(key.slice(5)) - 1]!;
 const FEW_CATEGORIES = 5;
 
 type Props = {
@@ -31,9 +28,11 @@ type Props = {
   ask: Ask | null;
   /** Changes the trips. null until they are open. */
   change: TripsStore['change'] | null;
+  /** To all the purchases, of every month. */
+  onPast: () => void;
 };
 
-export function BudgetScreen({ trips, settings, ask, change }: Props) {
+export function BudgetScreen({ trips, settings, ask, change, onPast }: Props) {
   const own = settingsOf(useSyncExternalStore(settings.subscribe, settings.get, settings.get).state);
   const insets = useSafeAreaInsets();
   const now = Date.now();
@@ -109,6 +108,7 @@ export function BudgetScreen({ trips, settings, ask, change }: Props) {
           <Group title="הקניות">
             {trips.length > 0 && shown.trips.length === 0 && <Txt style={styles.hint}>{`אין קניות ב${monthName(key)}.`}</Txt>}
             {shown.trips.map((trip) => <TripRow key={trip.id} trip={trip} change={change} />)}
+            {trips.length > 0 && <Button label="לכל הקניות הקודמות" tone="plain" style={styles.link} onPress={onPast} />}
             {change && <AddPaid key={key} trips={trips} month={key} change={change} onAdded={(at) => show(monthOf(at))} />}
           </Group>
         )}
@@ -245,24 +245,6 @@ function Categories({ month: shown, usual }: { month: Month; usual: Map<string, 
   );
 }
 
-function Source({ from }: { from: From }) {
-  return (
-    <View style={styles.source}>
-      <View style={[styles.dot, { backgroundColor: from === 'receipt' ? color.violet : ESTIMATE }]} />
-      <Txt style={styles.small}>{from === 'receipt' ? 'שולם' : 'הערכה'}</Txt>
-    </View>
-  );
-}
-
-const priceText = (price: number | null, from: From) =>
-  (price === null ? 'בלי מחיר' : from === 'receipt' ? exact(price) : `בערך ${about(price)}`);
-
-/** What a receipt weighed is said by its weight, and the rest as it stood on the list. */
-function lineText(line: TripLine): string {
-  const { expected, priceFrom } = line;
-  return priceFrom === 'receipt' && expected?.byWeight ? `${readAmount(line, { byWeight: true }).title}, ${weightText(expected.amount)}` : itemText(line);
-}
-
 function TripRow({ trip, change }: { trip: Trip; change: Props['change'] }) {
   const { finishedAt, shop, total, totalFrom, lines } = trip;
   const [open, setOpen] = useState(false);
@@ -317,7 +299,6 @@ const styles = StyleSheet.create({
   meter: { flexDirection: 'row', gap: 2, height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: color.card },
   warning: { fontSize: 15, lineHeight: 21, color: color.danger },
   hint: { fontSize: 15, lineHeight: 21, color: color.muted },
-  small: { fontSize: 13, lineHeight: 18, color: color.muted },
   label: { fontFamily: font.label },
   link: { alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 44 },
   form: { gap: 10, paddingTop: 6 },
@@ -327,8 +308,6 @@ const styles = StyleSheet.create({
   card: { gap: 14, padding: 16, borderRadius: 18, backgroundColor: color.card },
   advice: { gap: 2 },
   saving: { fontFamily: font.label, color: '#2F7A40' },
-  source: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
   part: { gap: 4 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   grow: { flex: 1, minWidth: 0 },

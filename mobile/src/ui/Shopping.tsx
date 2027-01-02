@@ -18,7 +18,7 @@ import type { Reader } from '../trips/reader.ts';
 import { aisleOrder, aisles, asItems, toBuy, toLine } from '../trips/shopping.ts';
 import type { Row } from '../trips/shopping.ts';
 import {
-  closeForgotten, deleteTrip, finishedTrips, finishTrip, FORGOTTEN_MS, goTo, openTrip, putLine, removeLine, reopenTrip,
+  closeForgotten, deleteTrip, finishedTrips, finishTrip, FORGOTTEN_MS, goTo, isRecorded, openTrip, putLine, removeLine, reopenTrip,
   tripById,
 } from '../trips/trips.ts';
 import type { AnyTrip, Expected, TripShop } from '../trips/trips.ts';
@@ -49,6 +49,8 @@ export type ShoppingProps = {
   /** The ended trip that is being looked at. */
   summary: string | null;
   onSummary: (id: string | null) => void;
+  onPast: () => void;
+  onReceipt: (() => void) | null;
   /** Back to the list. */
   onDone: () => void;
 };
@@ -73,7 +75,7 @@ function clearBought({ list }: Pick<Stores, 'list'>, ids: string[]) {
 }
 
 /** Choosing a shop, shopping in it, and what is left to do afterwards. */
-export function ShoppingScreen({ list, trips, settings, branches, ask, reader, summary, onSummary, onDone }: ShoppingProps) {
+export function ShoppingScreen({ list, trips, settings, branches, ask, reader, summary, onSummary, onPast, onReceipt, onDone }: ShoppingProps) {
   const { state, ready } = useSyncExternalStore(list.subscribe, list.get, list.get);
   const kept = useSyncExternalStore(trips.subscribe, trips.get, trips.get);
   const own = settingsOf(useSyncExternalStore(settings.subscribe, settings.get, settings.get).state);
@@ -122,7 +124,7 @@ export function ShoppingScreen({ list, trips, settings, branches, ask, reader, s
   }
 
   if (!open || moving) {
-    const last = open ? undefined : past.find(({ finishedAt }) => Date.now() - finishedAt < RECENT_MS);
+    const last = open ? undefined : past.find((trip) => !isRecorded(trip) && Date.now() - trip.finishedAt < RECENT_MS);
     return (
       <ShopPicker
         snapshot={snapshot} split={split} trips={past} branches={branches} away={own.away}
@@ -131,6 +133,7 @@ export function ShoppingScreen({ list, trips, settings, branches, ask, reader, s
           details: [products(last.lines.length), last.total === null ? '' : about(last.total)].filter(Boolean).join(', '),
           onOpen: () => onSummary(last.id),
         } : null}
+        onPast={open ? null : onPast} onReceipt={open ? null : onReceipt}
         onChoose={(shop) => {
           trips.change((now) => goTo(now, Crypto.randomUUID(), shop, Date.now()));
           setMoving(false);

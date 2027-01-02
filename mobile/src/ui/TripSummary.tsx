@@ -8,7 +8,6 @@ import type { Settings } from '../settings/settings.ts';
 import { exact, products } from '../shop/text.ts';
 import type { Ask } from '../shop/useAnswer.ts';
 import type { Reader } from '../trips/reader.ts';
-import { answerGap, applyReading } from '../trips/receipt.ts';
 import { isExtra, setPaidTotal } from '../trips/trips.ts';
 import type { AnyTrip } from '../trips/trips.ts';
 import { useEstimate } from '../trips/usePricing.ts';
@@ -21,7 +20,7 @@ import { color, font } from './theme.ts';
 
 const PAUSE_MS = 600;
 
-type Props = {
+export type TripSummaryProps = {
   trip: AnyTrip;
   snapshot: Snapshot;
   settings: Settings;
@@ -38,7 +37,7 @@ type Props = {
 };
 
 /** After the last item: what was forgotten, and what it really cost. The trip is already saved, so nothing here is a must. */
-export function TripSummary({ trip, snapshot, settings, ask, change, onExtra, onReopen, onDone, draft, reader, onMatch }: Props) {
+export function TripSummary({ trip, snapshot, settings, ask, change, onExtra, onReopen, onDone, draft, reader, onMatch }: TripSummaryProps) {
   const insets = useSafeAreaInsets();
   const opened = useRef(Date.now());
   /** The second tap of a double tap on the button that ended the trip would land on one of the buttons here. */
@@ -68,17 +67,7 @@ export function TripSummary({ trip, snapshot, settings, ask, change, onExtra, on
         ))}
       </View>
 
-      <Receipt
-        trip={trip} reader={reader}
-        onRead={(reading) => change((now) => applyReading(now, trip.id, reading, snapshot.matches, Date.now()))}
-        onAnswer={(line, answer) => change((now) => answerGap(now, trip.id, line, answer, Date.now()))}
-        onUpdate={(line) => {
-          onMatch(line.name, {
-            label: line.printed ?? line.name, anyBrand: false, byWeight: line.expected?.byWeight ?? false, barcodes: [line.code!], chainCodes: {},
-          });
-          change((now) => answerGap(now, trip.id, line, 'product', Date.now()));
-        }}
-      />
+      <Receipt trip={trip} reader={reader} matches={snapshot.matches} change={change} onMatch={onMatch} />
 
       <Paid total={paid ? trip.total : null} onSave={(amount) => change((now) => setPaidTotal(now, trip.id, amount, Date.now()))} />
 

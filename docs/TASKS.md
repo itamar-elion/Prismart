@@ -144,6 +144,12 @@ at the bottom.
 - One trip at a time for a household, shared by its phones. A trip that nobody ended is closed by itself.
 - A finished trip (`Trip` in `mobile/src/trips/trips.ts`) keeps what each line was expected to cost and which promotion was
   counted, so that a receipt can later be compared with it line by line. This is kept for 45 days, and the trip for 400.
+- All the past purchases, by month, open from the shop picker and from the budget (`mobile/src/ui/Past.tsx`). An ordinary
+  trip can still take its receipt there, however late.
+- A purchase made without the app is added from its receipt (`mobile/src/ui/FromReceipt.tsx`, `mobile/src/trips/purchase.ts`).
+  The names the household uses are sent with the photos, so that the receipt's products come back by those names. A person
+  checks the shop, the day, the products and the total before anything is saved. What was waiting on the list that day
+  leaves it, and the other products are remembered as bought, except for bags, deposits and refunds.
 - **Done when** the household did four real trips with it, and the order of the departments fits its usual shop.
 
 ## 9. Receipts

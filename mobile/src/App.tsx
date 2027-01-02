@@ -13,6 +13,7 @@ import type { ListStore } from './list/store.ts';
 import { useList } from './list/useList.ts';
 import { useProducts } from './match/useProducts.ts';
 import { useNearby } from './nearby/useNearby.ts';
+import type { HistoryStore } from './runout/store.ts';
 import { useHistory } from './runout/useHistory.ts';
 import { useSettings } from './settings/useSettings.ts';
 import type { SettingsStore } from './settings/useSettings.ts';
@@ -33,6 +34,8 @@ import { useTrips } from './trips/useTrips.ts';
 import type { TripsStore } from './trips/useTrips.ts';
 import { Button, Rtl, Txt } from './ui/basics.tsx';
 import { BudgetScreen } from './ui/Budget.tsx';
+import { Layer, PastScreens } from './ui/PastScreens.tsx';
+import type { Past } from './ui/PastScreens.tsx';
 import { HouseholdSheet, NoHousehold } from './ui/Household.tsx';
 import { ListScreen } from './ui/ListScreen.tsx';
 import { SettingsScreen } from './ui/Settings.tsx';
@@ -66,7 +69,7 @@ function PhoneOnly() {
   if (open && list && settings) return <SettingsScreen settings={settings} list={list} nearby={nearby} onClose={() => setOpen(false)} />;
   return list && (
     <Screens
-      list={list} trips={trips} settings={settings} branches={NO_BRANCHES} ask={null} reader={null} now={screen} onChange={setScreen}
+      list={list} trips={trips} settings={settings} branches={NO_BRANCHES} ask={null} reader={null} history={history} now={screen} onChange={setScreen}
       home={<ListScreen onTick={onTick} list={list} history={history} nearby={nearby} onSettings={() => setOpen(true)} notice="השיתוף עוד לא מחובר. בינתיים הרשימה נשמרת רק בטלפון הזה." />}
     />
   );
@@ -75,14 +78,17 @@ function PhoneOnly() {
 const NO_BRANCHES: Branch[] = [];
 
 type ScreensProps = {
-  list: ListStore; trips: TripsStore | null; settings: SettingsStore | null; branches: Branch[]; ask: Ask | null; reader: Reader | null; home: ReactNode;
+  list: ListStore; trips: TripsStore | null; settings: SettingsStore | null; branches: Branch[]; ask: Ask | null; reader: Reader | null; history: HistoryStore | null; home: ReactNode;
   now: Screen; onChange: (screen: Screen) => void;
 };
 type Screen = 'list' | 'shopping' | 'budget';
 
 /** The list at home, the shopping itself, and what it all came to. */
-function Screens({ list, trips, settings, branches, ask, reader, home, now, onChange }: ScreensProps) {
+function Screens({ list, trips, settings, branches, ask, reader, history, home, now, onChange }: ScreensProps) {
   const [summary, setSummary] = useState<string | null>(null);
+  const [past, setPast] = useState<Past[]>([]);
+  const openPast = (next: Past) => setPast((all) => [...all, next]);
+  const onReceipt = reader && (() => openPast({ kind: 'receipt', into: null }));
   const get = useCallback(() => trips?.get() ?? null, [trips]);
   const shown = useSyncExternalStore(trips?.subscribe ?? NEVER, get, get);
   const shopping = shown !== null && openTrip(shown.state) !== null;
@@ -96,16 +102,23 @@ function Screens({ list, trips, settings, branches, ask, reader, home, now, onCh
           { key: 'shopping', label: 'קנייה', icon: 'cart', mark: shopping },
           { key: 'budget', label: 'תקציב', icon: 'wallet' },
         ]}
-        now={now} onChange={(key) => { setSummary(null); onChange(key); }}
+        now={now} onChange={(key) => { setSummary(null); setPast([]); onChange(key); }}
+        onBack={past.length ? () => setPast((all) => all.slice(0, -1)) : null}
       >
-        {now === 'shopping' && trips && settings
-          ? (
-            <ShoppingScreen
-              list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader}
-              summary={summary} onSummary={setSummary} onDone={() => onChange('list')}
-            />
-          )
-          : now === 'budget' && settings ? <BudgetScreen trips={finished} settings={settings} ask={ask} change={trips?.change ?? null} /> : home}
+        <Layer isTop={past.length === 0} style={{ flex: 1 }}>
+          {now === 'shopping' && trips && settings
+            ? (
+              <ShoppingScreen
+                list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader}
+                summary={summary} onSummary={setSummary}
+                onPast={() => openPast({ kind: 'all' })} onReceipt={onReceipt} onDone={() => onChange('list')}
+              />
+            )
+            : now === 'budget' && settings ? <BudgetScreen trips={finished} settings={settings} ask={ask} change={trips?.change ?? null} onPast={() => openPast({ kind: 'all' })} /> : home}
+        </Layer>
+        {trips && past.length > 0 && (
+          <PastScreens list={list} trips={trips} finished={finished} branches={branches} reader={reader} history={history} past={past} onPast={setPast} />
+        )}
       </Tabs>
     </>
   );
@@ -189,7 +202,7 @@ function SharedList({ supabase, user, home, onOpen, onDenied, onSignOut }: Share
           )
           : list && (
             <Screens
-              list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader} now={screen} onChange={setScreen}
+              list={list} trips={trips} settings={settings} branches={branches} ask={ask} reader={reader} history={history} now={screen} onChange={setScreen}
               home={(
                 <ListScreen
                   list={list} products={products} history={history} nearby={nearby} settings={settings}
