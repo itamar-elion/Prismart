@@ -1,14 +1,16 @@
 import { amountOf } from '@prismart/match';
+import type { Choice, Match } from '@prismart/match';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { exact, products } from '../shop/text.ts';
 import { mayUseCamera, pickPhotos, takePhoto } from '../trips/photos.ts';
 import type { Photo } from '../trips/photos.ts';
 import type { Reader } from '../trips/reader.ts';
-import { addsUp, linesToRead } from '../trips/receipt.ts';
+import { addsUp, answerGap, applyReading, linesToRead } from '../trips/receipt.ts';
 import type { Reading } from '../trips/receipt.ts';
 import { isExtra } from '../trips/trips.ts';
 import type { AnyTrip, Gap, TripLine } from '../trips/trips.ts';
+import type { TripsStore } from '../trips/useTrips.ts';
 import { Button, Chip, Field, Icon, Txt } from './basics.tsx';
 import { color, font } from './theme.ts';
 
@@ -16,29 +18,29 @@ const MOST_PHOTOS = 4;
 const PROBLEMS = {
   camera: 'אין לאפליקציה גישה למצלמה. אפשר לאשר אותה בהגדרות הטלפון, או לבחור תמונה.',
   photo: 'לא הצלחנו לפתוח את התמונה. אפשר לנסות תמונה אחרת.',
-  unreadable: 'לא הצלחנו לקרוא את הקבלה. כדאי לצלם שוב באור טוב ומקרוב, או לכתוב למטה כמה שילמתם.',
-  limit: 'קראנו כבר הרבה קבלות היום. אפשר לנסות שוב מחר, או לכתוב למטה כמה שילמתם.',
+  unreadable: 'לא הצלחנו לקרוא את הקבלה. כדאי לצלם שוב באור טוב ומקרוב',
+  limit: 'קראנו כבר הרבה קבלות היום. אפשר לנסות שוב מחר',
   failed: 'הקריאה לא הצליחה. התמונות עדיין כאן, אפשר לנסות שוב.',
 };
 type Problem = keyof typeof PROBLEMS;
 
-type Props = {
-  trip: AnyTrip;
-  reader: Reader | null;
+type CaptureProps = {
+  reader: Reader;
+  /** What the receipt is matched to. */
+  lines: Parameters<Reader['read']>[1];
+  /** What to do instead, after "try again". */
+  otherwise: string;
+  hint: string;
+  /** A receipt was read before. */
+  again?: boolean;
   onRead: (reading: Reading) => void;
-  onAnswer: (line: TripLine, answer: Gap | { paid: number }) => void;
-  /** From now on the list means what was bought. */
-  onUpdate: (line: TripLine) => void;
 };
 
-/** Photographs the receipt, and shows only what is not as expected. */
-export function Receipt({ trip, reader, onRead, onAnswer, onUpdate }: Props) {
-  const ready = useReady(reader);
+/** Takes the photos of one receipt and has them read. */
+export function Capture({ reader, lines, otherwise, hint, again = false, onRead }: CaptureProps) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [busy, setBusy] = useState<'photo' | 'reading' | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [partial, setPartial] = useState(false);
-  const wasRead = linesToRead(trip).some(({ priceFrom }) => priceFrom === 'receipt') || trip.lines.some(({ id }) => isExtra(trip, id));
   const left = MOST_PHOTOS - photos.length;
 
   const add = async (from: 'camera' | 'library') => {
@@ -55,80 +57,126 @@ export function Receipt({ trip, reader, onRead, onAnswer, onUpdate }: Props) {
     }
   };
   const read = async () => {
-    if (!reader) return;
     setProblem(null);
     setBusy('reading');
-    const reading = await reader.read(photos.map(({ base64 }) => base64), linesToRead(trip)).catch(() => 'failed' as const);
+    const reading = await reader.read(photos.map(({ base64 }) => base64), lines).catch(() => 'failed' as const);
     setBusy(null);
     if (typeof reading === 'string') return setProblem(reading);
     if (!reading.readable || !reading.lines.length) return setProblem('unreadable');
     setPhotos([]);
-    setPartial(!addsUp(reading));
     onRead(reading);
   };
+
+  return (
+    <>
+      {!again && !photos.length && <Txt style={styles.hint}>{hint}</Txt>}
+      {photos.length > 0 && (
+        <View style={styles.photos}>
+          {photos.map(({ uri }, i) => (
+            <Pressable
+              key={uri} accessibilityRole="button" accessibilityLabel={`הסרה של תמונה ${i + 1}`} disabled={busy !== null}
+              onPress={() => setPhotos((all) => all.filter((_, at) => at !== i))}
+            >
+              <Image source={{ uri }} style={styles.photo} />
+              <View style={styles.remove}><Txt style={styles.removeText}>×</Txt></View>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {problem && (
+        <Txt accessibilityLiveRegion="polite" style={styles.problem}>
+          {problem === 'unreadable' || problem === 'limit' ? `${PROBLEMS[problem]}, ${otherwise}.` : PROBLEMS[problem]}
+        </Txt>
+      )}
+      {problem === 'camera' && Platform.OS !== 'web' && <Button label="להגדרות הטלפון" tone="plain" onPress={() => void Linking.openSettings()} />}
+      {busy
+        ? (
+          <View accessibilityLiveRegion="polite" style={styles.busy}>
+            <ActivityIndicator color={color.violet} />
+            <Txt style={styles.hint}>{busy === 'photo' ? 'מכינים את התמונה' : 'קוראים את הקבלה. זה יכול לקחת כדקה.'}</Txt>
+          </View>
+        )
+        : (
+          <>
+            {photos.length > 0 && <Button label="לקרוא את הקבלה" onPress={() => void read()} />}
+            {left > 0 && (
+              <View style={styles.row}>
+                <Button
+                  label={photos.length ? 'לצלם עוד חלק' : again ? 'לצלם שוב' : 'לצלם את הקבלה'}
+                  tone={photos.length || again ? 'pale' : 'full'} style={styles.grow} onPress={() => void add('camera')}
+                />
+                <Button label="לבחור תמונה" tone="pale" style={styles.grow} onPress={() => void add('library')} />
+              </View>
+            )}
+          </>
+        )}
+    </>
+  );
+}
+
+type Props = {
+  trip: AnyTrip;
+  reader: Reader | null;
+  matches: Match[];
+  change: TripsStore['change'];
+  /** What a name on the list means from now on. */
+  onMatch: (name: string, choice: Choice) => void;
+};
+
+/** Photographs the receipt of a trip, and shows only what is not as expected. */
+export function Receipt({ trip, reader, matches, change, onMatch }: Props) {
+  const ready = useReady(reader);
+  const [partial, setPartial] = useState(false);
+  const wasRead = linesToRead(trip).some(({ priceFrom }) => priceFrom === 'receipt') || trip.lines.some(({ id }) => isExtra(trip, id));
+  const answer = (line: TripLine, said: Gap | { paid: number }) => change((now) => answerGap(now, trip.id, line, said, Date.now()));
 
   if (!ready && !wasRead) return null;
   return (
     <View style={styles.part}>
       <Txt accessibilityRole="header" style={styles.title}>הקבלה</Txt>
-      {wasRead && <Compared trip={trip} partial={partial} onAnswer={onAnswer} onUpdate={onUpdate} />}
-      {ready && (
-        <>
-          {!wasRead && !photos.length && <Txt style={styles.hint}>צלמו את הקבלה, ונבדוק שהמחירים תואמים. קבלה ארוכה אפשר לצלם בכמה תמונות, מלמעלה למטה.</Txt>}
-          {photos.length > 0 && (
-            <View style={styles.photos}>
-              {photos.map(({ uri }, i) => (
-                <Pressable
-                  key={uri} accessibilityRole="button" accessibilityLabel={`הסרה של תמונה ${i + 1}`} disabled={busy !== null}
-                  onPress={() => setPhotos((all) => all.filter((_, at) => at !== i))}
-                >
-                  <Image source={{ uri }} style={styles.photo} />
-                  <View style={styles.remove}><Txt style={styles.removeText}>×</Txt></View>
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {problem && <Txt accessibilityLiveRegion="polite" style={styles.problem}>{PROBLEMS[problem]}</Txt>}
-          {problem === 'camera' && Platform.OS !== 'web' && <Button label="להגדרות הטלפון" tone="plain" onPress={() => void Linking.openSettings()} />}
-          {busy
-            ? (
-              <View accessibilityLiveRegion="polite" style={styles.busy}>
-                <ActivityIndicator color={color.violet} />
-                <Txt style={styles.hint}>{busy === 'photo' ? 'מכינים את התמונה' : 'קוראים את הקבלה. זה יכול לקחת כדקה.'}</Txt>
-              </View>
-            )
-            : (
-              <>
-                {photos.length > 0 && <Button label="לקרוא את הקבלה" onPress={() => void read()} />}
-                {left > 0 && (
-                  <View style={styles.row}>
-                    <Button
-                      label={photos.length ? 'לצלם עוד חלק' : wasRead ? 'לצלם שוב' : 'לצלם את הקבלה'}
-                      tone={photos.length || wasRead ? 'pale' : 'full'} style={styles.grow} onPress={() => void add('camera')}
-                    />
-                    <Button label="לבחור תמונה" tone="pale" style={styles.grow} onPress={() => void add('library')} />
-                  </View>
-                )}
-              </>
-            )}
-        </>
+      {wasRead && (
+        <Compared
+          trip={trip} partial={partial} onAnswer={answer}
+          onUpdate={(line) => {
+            onMatch(line.name, {
+              label: line.printed ?? line.name, anyBrand: false, byWeight: line.expected?.byWeight ?? false, barcodes: [line.code!], chainCodes: {},
+            });
+            answer(line, 'product');
+          }}
+        />
+      )}
+      {ready && reader && (
+        <Capture
+          reader={reader} lines={linesToRead(trip)} again={wasRead} otherwise="או לכתוב למטה כמה שילמתם"
+          hint="צלמו את הקבלה, ונבדוק שהמחירים תואמים. קבלה ארוכה אפשר לצלם בכמה תמונות, מלמעלה למטה."
+          onRead={(reading) => {
+            setPartial(!addsUp(reading));
+            change((now) => applyReading(now, trip.id, reading, matches, Date.now()));
+          }}
+        />
       )}
     </View>
   );
 }
 
-/** Asked again when the app opens the screen, so that it appears by itself once the function has a key. */
-function useReady(reader: Reader | null): boolean {
-  const [ready, setReady] = useState(false);
+/** Asked again when the app opens the screen, so that it appears by itself once the function has a key. null: not known yet. */
+export function useReady(reader: Reader | null): boolean | null {
+  const [ready, setReady] = useState<boolean | null>(reader ? null : false);
   useEffect(() => {
     let current = true;
-    reader?.ready().then((found) => { if (current) setReady(found); }, () => undefined);
+    reader?.ready().then((found) => { if (current) setReady(found); }, () => { if (current) setReady(false); });
     return () => { current = false; };
   }, [reader]);
   return ready;
 }
 
-type ComparedProps = Pick<Props, 'trip' | 'onAnswer' | 'onUpdate'> & { partial: boolean };
+type ComparedProps = {
+  trip: AnyTrip;
+  partial: boolean;
+  onAnswer: (line: TripLine, answer: Gap | { paid: number }) => void;
+  /** From now on the list means what was bought. */
+  onUpdate: (line: TripLine) => void;
+};
 
 function Compared({ trip, partial, onAnswer, onUpdate }: ComparedProps) {
   const lines = linesToRead(trip);

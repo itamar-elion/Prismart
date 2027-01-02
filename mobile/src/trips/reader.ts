@@ -11,7 +11,7 @@ export type Reader = {
   /** Whether the function is there and has a key. Until then no receipt is offered to be read. */
   ready: () => Promise<boolean>;
   /** `photos` are JPEG in base64. */
-  read: (photos: string[], lines: TripLine[]) => Promise<Reading | Failure>;
+  read: (photos: string[], lines: Pick<TripLine, 'name' | 'quantity' | 'expected'>[]) => Promise<Reading | Failure>;
 };
 
 /** Reads receipts through our own function (supabase/functions/read-receipt), which holds the key. */

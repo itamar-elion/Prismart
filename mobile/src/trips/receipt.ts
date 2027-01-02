@@ -12,7 +12,11 @@ import type { AnyTrip, Expected, Gap, Trip, TripLine, TripsState } from './trips
 
 /** One line as it was read. `item` counts the lines that were sent, from 1. Amounts are in shekels. */
 export type ReadLine = { name: string; barcode: string | null; quantity: number; weighed: boolean; paid: number; item: number | null };
-export type Reading = { readable: boolean; complete: boolean; lines: ReadLine[]; discount: number; total: number | null };
+export type Reading = {
+  readable: boolean; complete: boolean; lines: ReadLine[]; discount: number; total: number | null;
+  /** The shop and the day (YYYY-MM-DD) as printed. An earlier version of the function doesn't return them. */
+  shop?: string | null; date?: string | null;
+};
 
 /** A smaller difference is not worth a word. */
 const IGNORED: Agorot = 100;
@@ -63,7 +67,7 @@ export function applyReading(state: TripsState, id: string, reading: Reading, ma
   return reading.total !== null && reading.total > 0 ? setPaidTotal(next, id, toAgorot(reading.total), now) : next;
 }
 
-const usable = (quantity: number) => (quantity > 0 ? Math.min(9999, Math.max(0.01, Math.round(quantity * 1000) / 1000)) : 1);
+export const usable = (quantity: number) => (quantity > 0 ? Math.min(9999, Math.max(0.01, Math.round(quantity * 1000) / 1000)) : 1);
 
 function paidLine(line: TripLine, read: ReadLine[], matches: Match[]): TripLine {
   const price = read.reduce((sum, { paid }) => sum + toAgorot(paid), 0);

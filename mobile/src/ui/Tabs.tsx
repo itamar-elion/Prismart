@@ -9,18 +9,18 @@ import { color, font } from './theme.ts';
 /** `mark`: something is going on there. */
 export type Tab<Key extends string> = { key: Key; label: string; icon: IconName; mark?: boolean };
 
-type Props<Key extends string> = { tabs: Tab<Key>[]; now: Key; onChange: (key: Key) => void; children: ReactNode };
+type Props<Key extends string> = { tabs: Tab<Key>[]; now: Key; onChange: (key: Key) => void; /** From a screen above the tab. */ onBack?: (() => void) | null; children: ReactNode };
 
 /** The screens of the app, and the bar at the bottom that moves between them. The first tab is home. */
-export function Tabs<Key extends string>({ tabs, now, onChange, children }: Props<Key>) {
+export function Tabs<Key extends string>({ tabs, now, onChange, onBack, children }: Props<Key>) {
   const insets = useSafeAreaInsets();
   const typing = useKeyboard();
   const home = tabs[0]!.key;
   useEffect(() => {
-    if (Platform.OS !== 'android' || now === home) return;
-    const back = BackHandler.addEventListener('hardwareBackPress', () => { onChange(home); return true; });
+    if (Platform.OS !== 'android' || (now === home && !onBack)) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { if (onBack) onBack(); else onChange(home); return true; });
     return () => back.remove();
-  }, [now, home, onChange]);
+  }, [now, home, onChange, onBack]);
 
   return (
     <View style={styles.all}>

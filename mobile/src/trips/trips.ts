@@ -191,13 +191,16 @@ export const reopenTrip = (state: TripsState, id: string, now: number) => setFie
 export const deleteTrip = (state: TripsState, id: string, now: number) => setFields(state, id, { deleted: true }, now);
 
 /** A trip that never was a list, such as cash at the market: only where, when and how much. */
-export function addPaidTrip(state: TripsState, id: string, shop: string, finishedAt: number, amount: Agorot, now: number): TripsState {
-  const name = shop.trim().replace(/\s+/g, ' ').slice(0, 120);
+export function addPaidTrip(state: TripsState, id: string, shop: TripShop, finishedAt: number, amount: Agorot, now: number): TripsState {
+  const name = shop.name.trim().replace(/\s+/g, ' ').slice(0, 120);
   if (!name) return state;
   return setFields(state, id, {
-    shop: { id: null, chain: null, name }, startedAt: finishedAt, finishedAt, total: { amount, from: 'receipt' },
+    shop: { ...shop, name }, startedAt: finishedAt, finishedAt, total: { amount, from: 'receipt' },
   }, now);
 }
+
+/** Written down afterwards, by hand or from a receipt: there was no list to go back to. */
+export const isRecorded = ({ startedAt, finishedAt }: Pick<AnyTrip, 'startedAt' | 'finishedAt'>) => startedAt === finishedAt;
 
 /** The id of something that was only on the receipt, so that reading it again replaces it. */
 export const extraId = (trip: string, i: number) => `${trip.slice(0, 24)}${String(i).padStart(12, '0')}`;

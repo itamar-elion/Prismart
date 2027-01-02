@@ -36,7 +36,7 @@ function AddForm({ trips, month, change, onAdded, onClose }: AddProps & { onClos
   const usable = shop.trim() !== '' && amount !== null;
   const save = () => {
     if (!usable) return;
-    change((state) => addPaidTrip(state, Crypto.randomUUID(), shop, at, amount, Date.now()));
+    change((state) => addPaidTrip(state, Crypto.randomUUID(), { id: null, chain: null, name: shop }, at, amount, Date.now()));
     onClose();
     onAdded(at);
   };

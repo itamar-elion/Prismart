@@ -26,12 +26,15 @@ type Props = {
   /** The last trip, while there may still be something to add to it. */
   last: { title: string; details: string; onOpen: () => void } | null;
   onChoose: (shop: TripShop) => void;
+  /** null: nothing to look back at while a shopping goes on. */
+  onPast: (() => void) | null;
+  onReceipt: (() => void) | null;
 };
 
 const toShop = (branch: Branch): TripShop => ({ id: branch.id, chain: branch.chain, name: shopName(branch) });
 
 /** "Which shop are you in?" The likely answers come first, and the rest are a search away. */
-export function ShopPicker({ snapshot, split, trips, branches, away, last, onChoose }: Props) {
+export function ShopPicker({ snapshot, split, trips, branches, away, last, onChoose, onPast, onReceipt }: Props) {
   const [query, setQuery] = useState('');
   const insets = useSafeAreaInsets();
   const waiting = groups(snapshot, split);
@@ -81,6 +84,12 @@ export function ShopPicker({ snapshot, split, trips, branches, away, last, onCho
           <Button label="לפתוח" tone="plain" accessibilityLabel={`לפתוח את ${last.title}`} style={styles.open} onPress={last.onOpen} />
         </View>
       )}
+      {!text && (onPast || onReceipt) && (
+        <View style={styles.past}>
+          {onPast && <Button label="קניות קודמות" tone="pale" style={styles.grow} onPress={onPast} />}
+          {onReceipt && <Button label="קנייה מקבלה" tone="pale" style={styles.grow} onPress={onReceipt} />}
+        </View>
+      )}
       <Field
         value={query} onChangeText={setQuery} placeholder="חיפוש לפי רשת, סניף או רחוב" accessibilityLabel="חיפוש חנות"
         maxLength={60} returnKeyType="search"
@@ -118,6 +127,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.title, fontSize: 30, lineHeight: 40, minHeight: 48 },
   last: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: color.violetPale },
   open: { paddingHorizontal: 8 },
+  past: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  grow: { flexGrow: 1 },
   group: { gap: 6 },
   groupTitle: { fontFamily: font.title, fontSize: 19, lineHeight: 26 },
   card: { backgroundColor: color.card, borderRadius: 18, paddingVertical: 4 },
