@@ -35,6 +35,8 @@ Bags and deposits are lines too. Discounts, subtotals, tax and payments are not.
 
 discount: discounts for the whole receipt that belong to no product, in shekels, as a positive number. 0 when there are none.
 total: the final amount that was charged, in shekels, or null when it can't be seen.
+shop: the chain and the branch as printed at the top, without the address and the company number, or null when they can't be seen.
+date: the day of the purchase as printed, as YYYY-MM-DD, or null when it can't be seen. Israeli receipts print the day before the month.
 readable: false when the photos are not a receipt, or are too blurred to read most of its lines.
 
 Never invent a line or a digit. Leave out a line whose amount can't be read, and set complete to false. complete is also false when part of the receipt is outside the photos.
@@ -55,6 +57,8 @@ const SCHEMA = object({
   },
   discount: { type: 'number' },
   total: nullable('number'),
+  shop: nullable('string'),
+  date: nullable('string'),
 });
 
 /** What is sent to Google. */
