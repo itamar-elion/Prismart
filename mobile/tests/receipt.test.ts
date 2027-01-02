@@ -132,11 +132,17 @@ test('an answer settles the gap, and a corrected amount is compared again', () =
 
 const PHOTO = 'A'.repeat(200);
 const answered = { readable: true, complete: true, lines: [], discount: 0, total: 5 };
-function server(allowed: unknown = 'ok', stop = 'end_turn', status = 200) {
-  const asked: object[] = [];
+const says = (finishReason: string, text = JSON.stringify(answered)) =>
+  Response.json({ candidates: [{ finishReason, content: { parts: [{ text: 'hm', thought: true }, { text }] } }] });
+function server(allowed: unknown = 'ok', status = 200, ...google: (() => Response)[]) {
+  const asked: string[] = [];
   const env = {
-    ready: true, supabase: 'https://x.test', fetch: (async () => Response.json(allowed, { status })) as typeof fetch,
-    ask: async (request: object) => { asked.push(request); return { stop, text: JSON.stringify(answered) }; },
+    key: 'secret' as string | undefined, supabase: 'https://x.test',
+    fetch: (async (url: string) => {
+      if (url.startsWith('https://x.test')) return Response.json(allowed, { status });
+      asked.push(url.split('/').at(-1)!);
+      return (google[asked.length - 1] ?? (() => says('STOP')))();
+    }) as typeof fetch,
   };
   const post = (body: unknown) => handle(new Request('https://x.test', { method: 'POST', body: JSON.stringify(body) }), env);
   return { asked, env, post };
@@ -152,17 +158,31 @@ test('the function reads for members, within the daily limit, and only what make
     assert.equal((await good.post(body)).status, 400);
   }
   assert.equal(good.asked.length, 1, 'nothing else was paid for');
-  for (const [refusing, status] of [[server('limit'), 429], [server('not_a_member'), 403], [server('', 'end_turn', 401), 403], [server('', 'end_turn', 500), 502]] as const) {
+  for (const [refusing, status] of [[server('limit'), 429], [server('not_a_member'), 403], [server('', 401), 403], [server('', 500), 502]] as const) {
     assert.equal((await refusing.post({ photos: [PHOTO], lines })).status, status);
     assert.equal(refusing.asked.length, 0);
   }
-  for (const stop of ['refusal', 'max_tokens', 'schema_enforcement_failed']) assert.equal((await server('ok', stop).post({ photos: [PHOTO], lines })).status, 502);
-  const get = await handle(new Request('https://x.test'), { ...good.env, ready: false });
+  const unfinished = [() => says('MAX_TOKENS'), () => says('STOP', '{'), () => Response.json({ promptFeedback: { blockReason: 'OTHER' } }), () => new Response('', { status: 400 })];
+  for (const reply of unfinished) {
+    const failing = server('ok', 200, reply);
+    assert.deepEqual([(await failing.post({ photos: [PHOTO], lines })).status, failing.asked.length], [502, 1]);
+  }
+  const get = await handle(new Request('https://x.test'), { ...good.env, key: undefined });
   assert.deepEqual(await get.json(), { ready: false });
 });
 
+test('another model reads when the first has no free request left', async () => {
+  const body = { photos: [PHOTO], lines: [] };
+  const [none, busy] = [429, 503].map((status) => () => new Response('', { status })) as [() => Response, () => Response];
+  for (const [google, status] of [[[none], 200], [[busy], 200], [[none, none], 429], [[none, busy], 502]] as const) {
+    const { asked, post } = server('ok', 200, ...google);
+    assert.equal((await post(body)).status, status);
+    assert.equal(new Set(asked).size, 2);
+  }
+});
+
 test('the photos go in their order, before the numbered list', () => {
-  const { messages: [message] } = requestFor(['a', 'b'], [{ name: 'חלב', quantity: 2, product: 'חלב תנובה' }]) as { messages: { content: { source?: { data: string }; text?: string }[] }[] };
-  assert.deepEqual(message!.content.map(({ source }) => source?.data), ['a', 'b', undefined]);
-  assert.match(message!.content[2]!.text!, /\[\{"item":1,"name":"חלב","quantity":2,"expected":"חלב תנובה"\}\]/);
+  const { contents: [content] } = requestFor(['a', 'b'], [{ name: 'חלב', quantity: 2, product: 'חלב תנובה' }]) as { contents: { parts: { inlineData?: { data: string }; text?: string }[] }[] };
+  assert.deepEqual(content!.parts.map(({ inlineData }) => inlineData?.data), ['a', 'b', undefined]);
+  assert.match(content!.parts[2]!.text!, /\[\{"item":1,"name":"חלב","quantity":2,"expected":"חלב תנובה"\}\]/);
 });

@@ -155,7 +155,7 @@ at the bottom.
 ## 9. Receipts
 
 After a trip its receipt can be photographed, in up to four parts. The function `supabase/functions/read-receipt` reads it
-with Claude and matches it to the lines of the trip; `mobile/src/trips/receipt.ts` compares.
+with Google's Gemini and matches it to the lines of the trip; `mobile/src/trips/receipt.ts` compares.
 
 - A difference of up to a shekel is ignored. For a real one, the reason is taken from the receipt when it says it, and
   otherwise asked: another product, a promotion that was not given, a price that changed, or an amount that was misread.
@@ -164,9 +164,9 @@ with Claude and matches it to the lines of the trip; `mobile/src/trips/receipt.t
 - A shop that publishes no prices, such as a stock shop, is compared by what was paid there in the last 60 days
   (`mobile/src/trips/receiptShops.ts`), and the answer says since when. Only products whose barcode was printed and that
   are not sold by weight count. While something on the list has no price there, it is offered only as a second stop.
-- The app doesn't store the photos. Anthropic keeps what it is sent for 30 days.
-- Neither phone system reads Hebrew by itself, and that is why it is done by a service that costs money. A person can read
-  15 receipts a day, and everybody together 60 (`count_receipt_read`).
+- The app doesn't store the photos. On the free plan Google may use them to improve its products.
+- Neither phone system reads Hebrew by itself, and that is why it is done by a service. A person can read 15 receipts a
+  day, and everybody together 60 (`count_receipt_read`). Google's free plan may allow fewer; then the app says to try tomorrow.
 - **Done when** ten real receipts, from the shops of the household, were read with no more than one wrong line each. Not
   tried on a real receipt yet.
 

@@ -1,14 +1,19 @@
-// Reads photos of a receipt with Claude, so that the key stays here. Only for people who belong to a household, and only so
-// many times a day. One file, so that it can also be deployed by pasting it into Supabase's dashboard. The photos are not
-// stored or written to the log.
+// Reads photos of a receipt with Google's Gemini, so that the key stays here. Only for people who belong to a household, and
+// only so many times a day. One file with nothing to install, so that it can also be deployed by pasting it into Supabase's
+// dashboard. The photos are not stored or written to the log.
 declare const Deno: { env: { get: (name: string) => string | undefined } };
 
 /** What a line of the trip looks like to the reader. `product` is what it was expected to be at this shop. */
 type Known = { name: string; quantity: number; product: string | null };
-type Answer = { stop: string | null; text: string };
-type Env = { ready: boolean; supabase: string; fetch: typeof fetch; ask: (request: object) => Promise<Answer> };
+type Env = { key: string | undefined; supabase: string; fetch: typeof fetch };
+type Reply = {
+  promptFeedback?: { blockReason?: string };
+  candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+};
 
-const MODEL = 'claude-opus-5-6';
+const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/models';
+/** Each has its own free requests for the day, so the second reads when the first has none left or is too busy. */
+const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash'];
 const MOST_PHOTOS = 4;
 /** Of base64, for all the photos together. */
 const MOST_BYTES = 12_000_000;
@@ -30,6 +35,8 @@ Bags and deposits are lines too. Discounts, subtotals, tax and payments are not.
 
 discount: discounts for the whole receipt that belong to no product, in shekels, as a positive number. 0 when there are none.
 total: the final amount that was charged, in shekels, or null when it can't be seen.
+shop: the chain and the branch as printed at the top, without the address and the company number, or null when they can't be seen.
+date: the day of the purchase as printed, as YYYY-MM-DD, or null when it can't be seen. Israeli receipts print the day before the month.
 readable: false when the photos are not a receipt, or are too blurred to read most of its lines.
 
 Never invent a line or a digit. Leave out a line whose amount can't be read, and set complete to false. complete is also false when part of the receipt is outside the photos.
@@ -50,26 +57,29 @@ const SCHEMA = object({
   },
   discount: { type: 'number' },
   total: nullable('number'),
+  shop: nullable('string'),
+  date: nullable('string'),
 });
 
-/** What is sent to Claude. */
+/** What is sent to Google. */
 export function requestFor(photos: string[], known: Known[]): object {
   const list = known.map(({ name, quantity, product }, i) => ({ item: i + 1, name, quantity, ...(product && { expected: product }) }));
   return {
-    model: MODEL,
-    max_tokens: 16_000,
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-    // Another model reads the receipt if this one declines.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system: SYSTEM,
-    messages: [{
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{
       role: 'user',
-      content: [
-        ...photos.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
-        { type: 'text', text: `The shopping list:\n${JSON.stringify(list)}` },
+      parts: [
+        ...photos.map((data) => ({ inlineData: { mimeType: 'image/jpeg', data }, mediaResolution: { level: 'MEDIA_RESOLUTION_ULTRA_HIGH' } })),
+        { text: `The shopping list:\n${JSON.stringify(list)}` },
       ],
     }],
+    generationConfig: {
+      maxOutputTokens: 32_000,
+      thinkingConfig: { thinkingLevel: 'MEDIUM' },
+      responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: SCHEMA } },
+    },
+    // Google keeps no log of the request for the project. What the free plan itself does with it is in docs/SETUP.md.
+    store: false,
   };
 }
 
@@ -96,11 +106,36 @@ async function mayRead(request: Request, { supabase, fetch }: Env): Promise<stri
   return (await response.json()) as string;
 }
 
+/** What the photos say, or 'limit' when no model has a free request left. */
+async function read({ key, fetch }: Env, request: object): Promise<object | 'limit'> {
+  const signal = AbortSignal.timeout(READ_MS);
+  const refused: number[] = [];
+  for (const model of MODELS) {
+    const response = await fetch(`${GOOGLE}/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key! },
+      body: JSON.stringify(request),
+      signal,
+    });
+    if (response.status === 429 || response.status === 503) {
+      refused.push(response.status);
+      continue;
+    }
+    if (!response.ok) throw new Error(`Google ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    const { promptFeedback, candidates } = (await response.json()) as Reply;
+    const { finishReason, content } = candidates?.[0] ?? {};
+    if (finishReason !== 'STOP') throw new Error(`The reading stopped: ${promptFeedback?.blockReason ?? finishReason}`);
+    return JSON.parse((content?.parts ?? []).filter(({ thought }) => !thought).map(({ text }) => text ?? '').join(''));
+  }
+  if (refused.every((status) => status === 429)) return 'limit';
+  throw new Error(`Google is busy: ${refused.join(', ')}`);
+}
+
 /** GET says whether there is a key. POST { photos, lines } reads the receipt: photos are JPEG in base64. */
 export async function handle(request: Request, env: Env): Promise<Response> {
-  if (request.method === 'GET') return say(200, { ready: env.ready });
+  if (request.method === 'GET') return say(200, { ready: Boolean(env.key) });
   if (request.method !== 'POST') return say(405, { error: 'method' });
-  if (!env.ready) return say(503, { error: 'no_key' });
+  if (!env.key) return say(503, { error: 'no_key' });
 
   const { photos, lines } = ((await request.json().catch(() => null)) ?? {}) as { photos?: unknown; lines?: unknown };
   if (!Array.isArray(photos) || !photos.length || photos.length > MOST_PHOTOS || photos.reduce((sum, one) => sum + String(one).length, 0) > MOST_BYTES
@@ -112,30 +147,14 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   try {
     const allowed = await mayRead(request, env);
     if (allowed !== 'ok') return say(allowed === 'limit' ? 429 : 403, { error: allowed });
-    const { stop, text } = await env.ask(requestFor(photos, lines));
-    if (stop !== 'end_turn') {
-      console.error(`The reading stopped: ${stop}`);
-      return say(502, { error: 'read_failed' });
-    }
-    return say(200, JSON.parse(text));
+    const reading = await read(env, requestFor(photos, lines));
+    return reading === 'limit' ? say(429, { error: 'limit' }) : say(200, reading);
   } catch (error) {
     console.error(error instanceof Error ? `${error.name}: ${error.message.slice(0, 300)}` : 'unknown error');
     return say(502, { error: 'read_failed' });
   }
 }
 
-async function askClaude(key: string, request: object): Promise<Answer> {
-  // @ts-ignore Deno fetches it by itself.
-  const { default: Anthropic } = await import('npm:@anthropic-ai/sdk@1.25.0');
-  const client = new Anthropic({ apiKey: key, timeout: READ_MS, maxRetries: 0 });
-  const { stop_reason, content } = await client.beta.messages.create(request);
-  const text = (content as { type: string; text?: string }[]).findLast(({ type }) => type === 'text')?.text ?? '';
-  return { stop: stop_reason, text };
-}
-
 export default {
-  fetch: (request: Request) => {
-    const key = Deno.env.get('ANTHROPIC_API_KEY');
-    return handle(request, { ready: Boolean(key), supabase: Deno.env.get('SUPABASE_URL')!, fetch, ask: (body) => askClaude(key!, body) });
-  },
+  fetch: (request: Request) => handle(request, { key: Deno.env.get('GEMINI_API_KEY'), supabase: Deno.env.get('SUPABASE_URL')!, fetch }),
 };
